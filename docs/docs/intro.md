@@ -12,6 +12,18 @@ slug: /intro
 same `MapView` + `<Marker>` API, with a **C++ supercluster engine** via
 [Nitro Modules](https://nitro.margelo.com) instead of supercluster in JavaScript.
 
+## Which map library fits your screen?
+
+- **Keep `react-native-maps` and your existing markers.** Use Better Clustering
+  to group nearby points. If your screen already manages its own `MapView`,
+  use [`useClusterer`](./api/hooks.md) to get the clusters and render them yourself.
+- **Replace the map component.** If you want to pass marker data directly
+  to a native map, Better Maps has built-in clustering. Check the
+  [migration guide](https://github.com/gmi-software/react-native-better-maps/blob/main/docs/migrating-from-react-native-maps.md)
+  for changes to `initialRegion` and `provider`.
+
+Find both libraries in [gmi.software’s React Native project list](https://github.com/gmi-software).
+
 ## Migration
 
 ```diff
