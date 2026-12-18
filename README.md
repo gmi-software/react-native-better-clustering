@@ -137,4 +137,6 @@ MIT, see [LICENSE](./LICENSE).
 
 Built and maintained by [GMI Software](https://gmi.software/open-source). If it saves your map screen, a ⭐ helps other React Native developers find it.
 
+Considering a different map component? See Better Maps in our [React Native project list](https://github.com/gmi-software).
+
 </div>
