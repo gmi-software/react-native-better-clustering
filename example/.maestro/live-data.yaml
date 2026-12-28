@@ -49,13 +49,14 @@ name: Live data
       text: 'Visible points: 199'
     timeout: 10000
 
-# One marker a second, as #20's device benchmark does.
+# One marker a second, as #20's device benchmark does. The count keeps growing,
+# so a slow device may first be read far above 202.
 - tapOn:
     id: append-toggle
 - extendedWaitUntil:
     visible:
       id: visible-points
-      text: 'Visible points: 20[2-9]'
+      text: 'Visible points: (20[2-9]|2[1-9]\d|[3-9]\d\d)'
     timeout: 15000
 - tapOn:
     id: append-toggle

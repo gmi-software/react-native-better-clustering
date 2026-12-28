@@ -10,9 +10,15 @@ name: Basic
       id: hud-engine-builds
       text: 'Engine builds: 1'
     timeout: 30000
+# Clusters are on screen without a gesture, and they hold every marker.
+- extendedWaitUntil:
+    visible:
+      id: hud-clusters
+      text: 'Clusters: [1-9]\d*'
+    timeout: 10000
 - assertVisible:
-    id: hud-markers-mounted
-    text: 'Markers mounted: \d+'
+    id: visible-points
+    text: 'Visible points: 2000'
 - tapOn:
     id: back
 - assertVisible:

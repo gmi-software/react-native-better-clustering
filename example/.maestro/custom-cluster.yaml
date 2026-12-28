@@ -10,5 +10,10 @@ name: Custom renderCluster
       id: hud-engine-builds
       text: 'Engine builds: 1'
     timeout: 30000
-- assertVisible:
-    id: custom-cluster
+# Bubbles drawn by the app are mounted. Not looked up inside a marker, which
+# Android turns into a bitmap.
+- extendedWaitUntil:
+    visible:
+      id: custom-clusters
+      text: 'Custom clusters mounted: [1-9]\d*'
+    timeout: 10000
