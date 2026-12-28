@@ -105,7 +105,7 @@ react-native-better-clustering/
 ├── package/              # Main library package (react-native-better-clustering)
 │   ├── src/              # TypeScript source
 │   │   ├── compat/       # Primary MapView entry (root export)
-│   │   ├── clusterer/    # Legacy render helper (undocumented subpath)
+│   │   ├── clusterer/    # Legacy render helper, `/clusterer` subpath
 │   │   ├── engine/       # Supercluster engine bindings
 │   │   ├── hooks/        # React hooks (useClusterer), advanced subpath
 │   │   ├── specs/        # Nitro Module specifications (*.nitro.ts)
