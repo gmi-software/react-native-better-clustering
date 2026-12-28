@@ -9,7 +9,12 @@
     "android:release": "cd android && ./gradlew :app:createBundleReleaseJsAndAssets --rerun assembleRelease",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild --clean",
-    "e2e": "maestro test .maestro"
+    "e2e": "cd e2e && e2e run",
+    "e2e:ios": "bun run e2e --target ios",
+    "e2e:android": "bun run e2e --target android",
+    "e2e:smoke": "bun run e2e tests/basic.e2e.ts tests/parent-state.e2e.ts tests/live-data.e2e.ts",
+    "e2e:full": "bun run e2e --target ios,android --workers 2",
+    "e2e:typecheck": "tsc --noEmit -p e2e"
   },
   "dependencies": {
     "expo": "~56.0.24",
@@ -30,9 +35,12 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.16",
+    "@e2e-dev/mobile": "^0.13.1",
+    "@types/node": "^26.0.0",
     "@types/react": "^19.2.15",
     "@types/supercluster": "7.1.3",
     "babel-preset-expo": "~56.0.15",
+    "e2e": "^0.26.1",
     "typescript": "^6.0.3"
   }
 }

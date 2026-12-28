@@ -51,6 +51,9 @@ package/nitrogen/
 example/ios/
 example/android/
 
+# Written by the end-to-end tests
+example/e2e/output/
+
 # Android
 **/android/build/
 **/android/.gradle/

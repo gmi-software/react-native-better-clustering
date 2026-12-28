@@ -14,5 +14,7 @@ package/bench/baseline.json
 package/bench/results/
 # Own toolchain / not yet formatted with this config.
 docs/
-example/
+example/*
+!example/e2e/
+example/e2e/output/
 *.md

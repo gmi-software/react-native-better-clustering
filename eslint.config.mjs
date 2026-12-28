@@ -17,6 +17,8 @@ export default tseslint.config(
       '**/android/**',
       '**/ios/**',
       '**/coverage/**',
+      // Written by the end-to-end tests.
+      'example/e2e/output/**',
       // The Docusaurus site has its own toolchain.
       'docs/**',
       'example/babel.config.js',

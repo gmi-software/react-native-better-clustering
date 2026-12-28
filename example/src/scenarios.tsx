@@ -12,7 +12,7 @@ import { LiveFleetScreen } from './screens/LiveFleetScreen'
 import { ParentStateScreen } from './screens/ParentStateScreen'
 
 export interface Scenario {
-  /** Stable: Maestro flows open a scenario by `scenario-<id>`. */
+  /** Stable: the end-to-end tests open a scenario by `scenario-<id>`. */
   id: string
   title: string
   description: string

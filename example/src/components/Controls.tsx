@@ -77,7 +77,7 @@ export function Toggle({
   )
 }
 
-/** One line of scenario state, e.g. `Visible points: 40`, for people and Maestro. */
+/** One line of scenario state, e.g. `Visible points: 40`, for people and tests. */
 export function StatusText({
   children,
   testID,
