@@ -1,31 +1,50 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import MapView from 'react-native-better-clustering'
-import { generatePoints, KRAKOW_REGION, POLAND_BOUNDS } from '../data'
+import { ControlPanel, StatusText } from '../components/Controls'
+import {
+  countPoints,
+  generatePoints,
+  POLAND_BOUNDS,
+  POLAND_REGION,
+} from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
+import { recordClusters } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 
-/** The original demo: 2,000 static markers across Poland, nothing else. */
+/** The original demo: 2,000 static markers, all inside the initial region. */
 export function BasicScreen() {
   const engineRef = useEngineBuildCounter()
   const points = useMemo(() => generatePoints(2000, POLAND_BOUNDS, 1), [])
+  const [visiblePoints, setVisiblePoints] = useState(0)
 
   return (
-    <MapView
-      initialRegion={KRAKOW_REGION}
-      style={styles.map}
-      superClusterRef={engineRef}
-    >
-      {points.map((point) => (
-        <CountedMarker
-          key={point.id}
-          coordinate={{
-            latitude: point.latitude,
-            longitude: point.longitude,
-          }}
-        />
-      ))}
-    </MapView>
+    <>
+      <MapView
+        initialRegion={POLAND_REGION}
+        onMarkersChange={(features) => {
+          recordClusters(features)
+          setVisiblePoints(countPoints(features))
+        }}
+        style={styles.map}
+        superClusterRef={engineRef}
+      >
+        {points.map((point) => (
+          <CountedMarker
+            key={point.id}
+            coordinate={{
+              latitude: point.latitude,
+              longitude: point.longitude,
+            }}
+          />
+        ))}
+      </MapView>
+      <ControlPanel>
+        <StatusText testID="visible-points">
+          Visible points: {visiblePoints}
+        </StatusText>
+      </ControlPanel>
+    </>
   )
 }
 
