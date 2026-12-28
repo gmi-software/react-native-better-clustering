@@ -16,6 +16,7 @@ import {
   type MapPoint,
 } from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
+import { recordClusters } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 
 const SEED = 3
@@ -83,7 +84,10 @@ export function LiveDataScreen() {
     <>
       <MapView
         initialRegion={KRAKOW_REGION}
-        onMarkersChange={(features) => setVisiblePoints(countPoints(features))}
+        onMarkersChange={(features) => {
+          recordClusters(features)
+          setVisiblePoints(countPoints(features))
+        }}
         style={styles.map}
         superClusterRef={engineRef}
       >

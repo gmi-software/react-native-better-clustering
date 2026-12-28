@@ -1,12 +1,51 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Marker } from 'react-native-maps'
 import MapView, {
   type RenderClusterProps,
 } from 'react-native-better-clustering'
+import { ControlPanel, StatusText } from '../components/Controls'
 import { generatePoints, KRAKOW_BOUNDS, KRAKOW_REGION } from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
+import { recordClusters, recordCustomClusterMount, stats } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
+
+const SAMPLE_INTERVAL_MS = 500
+
+/** The bubble. An effect counts its mounts, so drawing one sets no state. */
+function CustomBubble({ label }: { label: string }) {
+  useEffect(() => recordCustomClusterMount(), [])
+  return (
+    <View style={styles.cluster}>
+      <Text style={styles.clusterLabel} testID="custom-cluster">
+        {label}
+      </Text>
+    </View>
+  )
+}
+
+/**
+ * How many bubbles are mounted, sampled like the HUD, so it never re-renders
+ * the map. It shows that `renderCluster` draws the clusters without looking
+ * inside a marker, which Android turns into a bitmap.
+ */
+function CustomClusterStatus() {
+  const [mounted, setMounted] = useState(0)
+
+  useEffect(() => {
+    const interval = setInterval(
+      () => setMounted(stats.customClustersMounted),
+      SAMPLE_INTERVAL_MS
+    )
+    return () => clearInterval(interval)
+  }, [])
+
+  return (
+    <StatusText testID="custom-clusters">
+      Custom clusters mounted: {mounted}
+    </StatusText>
+  )
+}
 
 /**
  * Defined outside the component: `MapView` re-renders every cluster when the
@@ -25,11 +64,7 @@ function renderCluster({
       onPress={onPress}
       tracksViewChanges={tracksViewChanges}
     >
-      <View style={styles.cluster}>
-        <Text style={styles.clusterLabel} testID="custom-cluster">
-          {properties.point_count_abbreviated}
-        </Text>
-      </View>
+      <CustomBubble label={properties.point_count_abbreviated} />
     </Marker>
   )
 }
@@ -40,22 +75,28 @@ export function CustomClusterScreen() {
   const points = useMemo(() => generatePoints(300, KRAKOW_BOUNDS, 8), [])
 
   return (
-    <MapView
-      initialRegion={KRAKOW_REGION}
-      renderCluster={renderCluster}
-      style={styles.map}
-      superClusterRef={engineRef}
-    >
-      {points.map((point) => (
-        <CountedMarker
-          key={point.id}
-          coordinate={{
-            latitude: point.latitude,
-            longitude: point.longitude,
-          }}
-        />
-      ))}
-    </MapView>
+    <>
+      <MapView
+        initialRegion={KRAKOW_REGION}
+        onMarkersChange={recordClusters}
+        renderCluster={renderCluster}
+        style={styles.map}
+        superClusterRef={engineRef}
+      >
+        {points.map((point) => (
+          <CountedMarker
+            key={point.id}
+            coordinate={{
+              latitude: point.latitude,
+              longitude: point.longitude,
+            }}
+          />
+        ))}
+      </MapView>
+      <ControlPanel>
+        <CustomClusterStatus />
+      </ControlPanel>
+    </>
   )
 }
 

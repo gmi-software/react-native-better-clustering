@@ -31,6 +31,7 @@ import {
 } from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
 import {
+  recordClusters,
   recordFleetUpdate,
   recordIndexLag,
   recordStaticMarkerMount,
@@ -234,6 +235,7 @@ export function LiveFleetScreen() {
 
   const handleMarkersChange = useCallback(
     (features: Array<PointFeature | ClusterFeature>) => {
+      recordClusters(features)
       let onMap: number | null = null
       for (const feature of features) {
         const { update: featureUpdate } = feature.properties
