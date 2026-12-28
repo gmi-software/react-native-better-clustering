@@ -30,7 +30,7 @@ A single `bun install` at the root installs every workspace (`package`, `example
 - Verify the npm package: `cd package && bun run verify:pack && bun run verify:exports` (both run in CI)
 - Benchmark the C++ core: `cd package && bun run bench` (see `package/bench/README.md`; instruction counts need Linux and valgrind). The JS paths: `cd package && bun run bench:js`
 - Run example: `cd example && bunx expo prebuild && bunx expo run:ios` or `bunx expo run:android`
-- Example end-to-end flows: `cd example && bun run e2e` (Maestro, against a Release build; see CONTRIBUTING.md)
+- Example end-to-end tests: `bun run e2e:ios` or `bun run e2e:android` (e2e.com, in `example/e2e/`, against an installed Release build; see CONTRIBUTING.md). Typecheck them with `bun run e2e:typecheck`
 - Docs (dev): `bun run docs:start`. Docs (build): `bun run docs:build`
 - Release: CI only, tag-driven — never run release-it or `npm publish` locally. See `RELEASING.md`.
 

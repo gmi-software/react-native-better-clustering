@@ -39,7 +39,7 @@ This project adheres to a [Code of Conduct](CODE_OF_CONDUCT.md). By participatin
 ### Prerequisites
 
 - [Bun](https://bun.sh): the version pinned in the root `package.json` (`packageManager`); CI reads it from there
-- Node.js 22 or newer (some tools, e.g. `npm pack` in the package checks, run on Node)
+- Node.js `^22.22.3` or 24.8 and newer (the end-to-end tests need it; other tools, e.g. `npm pack` in the package checks, run on Node too)
 - React Native development environment
 - For iOS: Xcode and CocoaPods
 - For Android: Android Studio, the Android SDK and the NDK pinned in `package/android/gradle.properties`
@@ -88,17 +88,51 @@ Extra arguments go to Gradle. For example, `bun run android:release -PreactNativ
 
 Xcode bundles on every build, so iOS needs no such step.
 
-### End-to-end flows
+### End-to-end tests
 
-`example/.maestro/` holds a [Maestro](https://maestro.mobile.dev) flow for each scenario. The flows assert on the dev HUD and on each scenario's status text, not on map annotations. Run them against a Release build: it embeds the JS bundle, while a Debug build opens the dev client launcher first.
+The tests in `example/e2e/` open the scenarios on a simulator or an emulator and check the numbers of the dev HUD and the status text of each scenario, not what the map draws. They are TypeScript and run with [e2e](https://e2e.com), which `bun install` brings. They use none of its AI features, so there is no account and no key for a model.
 
-On Android, `co-located` and `co-located-nearby` need a real Google Maps key in `example/app.json`: with the placeholder key the camera never moves, so both fail. That is not a bug in the library. Set the key before `expo prebuild`, and don't commit it. iOS uses Apple Maps and needs no key.
+You need:
+
+- Node.js `^22.22.3` or 24.8 and newer.
+- iOS: Xcode and a simulator. Android: `ANDROID_HOME`, `adb` and an emulator or a phone.
+- Android: a real Google Maps key in `example/app.json` (`androidGoogleMapsApiKey`) before `expo prebuild`. Don't commit it. iOS uses Apple Maps and needs no key.
+- The example app installed as a **Release** build. It embeds the JS bundle, while a Debug build opens the dev client launcher first. The runner installs nothing, so build and install again after a change:
+
+  ```bash
+  cd example
+  bunx expo run:ios --configuration Release   # Android: see "Building the Android Release app"
+  ```
+
+Then, from the repository root or from `example/`:
+
+| Command | What it runs |
+| --- | --- |
+| `bun run e2e:ios`, `bun run e2e:android` | Every test on one platform |
+| `bun run e2e:smoke --target ios` | Three files that need no moving map: Basic, Parent state and Live data |
+| `bun run e2e:full` | Every test on both platforms at the same time |
+| `bun run e2e` | Every test on one platform after the other |
+| `bun run e2e:ios tests/basic.e2e.ts` | One file |
+| `bun run e2e:ios --grep "cluster"` | The tests whose title matches |
+| `bun run e2e:ios --last-failed` | The tests the last run did not pass |
+| `bun run e2e:typecheck` | TypeScript only, as in CI. No device needed |
+
+`IOS_DEVICE` (a simulator's name or UDID) and `ANDROID_SERIAL` (as in `adb devices`) choose the device. Without them the runner takes any booted one, a connected phone included:
 
 ```bash
-cd example
-bunx expo run:ios --configuration Release   # Android: see "Building the Android Release app"
-bun run e2e
+IOS_DEVICE="iPhone 17 Pro" bun run e2e:ios
+ANDROID_SERIAL=emulator-5554 bun run e2e:android
 ```
+
+With the placeholder Maps key, the Android map reports no region and its camera never moves. That is not a bug in the library. The tests that move the map fail there, unless you say that the build has the placeholder; then they are skipped and the report says why:
+
+```bash
+ANDROID_MAPS_KEY=placeholder bun run e2e:android
+```
+
+Nothing is retried. A failed test leaves a trace in `example/e2e/output/results/`, `trace.md`, with its steps and the screen at the end. To look closer, add `--video` for a recording of each test, or `--step` to hold before every step.
+
+A test opens its scenario with `openScenario`, which starts the app again, so tests don't depend on each other. Read numbers through the `hud` fixture (`example/e2e/support/hud.ts`). To check that nothing was built or mounted, first wait for something that proves the operation is over, then use `hud.expectToStay`.
 
 ## Project Structure
 
