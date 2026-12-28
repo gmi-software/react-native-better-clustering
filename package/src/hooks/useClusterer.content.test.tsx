@@ -5,7 +5,18 @@
  * engine count and leaf lookups reflect what the native module would do.
  */
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, renderHook } from '@testing-library/react'
+import { act, render, renderHook } from '@testing-library/react'
+import React, {
+  Activity,
+  Component,
+  startTransition,
+  StrictMode,
+  Suspense,
+  use,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
 
 import type { PointFeature } from '../geojson'
 import type { SuperclusterOptions } from '../engine/types'
@@ -25,6 +36,7 @@ mock.module('react-native-nitro-modules', () => ({
 
 const { isClusterFeature } = await import('../geojson')
 const { useClusterer } = await import('./useClusterer')
+const { useClusterIndex } = await import('./useClusterIndex')
 
 const REGION: MapRegion = {
   latitude: 37.78,
@@ -81,8 +93,28 @@ function renderClusterer(
   )
 }
 
+let renderError: Error | null = null
+
+/** Keeps a render error here, where React would unmount the tree and rethrow. */
+class CatchRenderError extends Component<{ children: ReactNode }> {
+  override state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  override componentDidCatch(error: Error) {
+    renderError = error
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 beforeEach(() => {
   resetFakeClusterEngineStats()
+  renderError = null
 })
 
 describe('useClusterer content keying (#12)', () => {
@@ -239,6 +271,407 @@ describe('useClusterer content keying (#12)', () => {
     await flush()
 
     expect(fakeClusterEngineStats.created).toBe(1)
+  })
+})
+
+describe('useClusterer with data created inline', () => {
+  const SUM_WEIGHTS: SuperclusterOptions['clusterProperties'] = [
+    { source: 'weight', reduce: 'sum' },
+  ]
+
+  /** Renders `useHook`, which creates new arrays each time, and counts renders. */
+  function renderInline<Input, Result>(
+    useHook: (input: Input) => Result,
+    initialProps: Input
+  ) {
+    let renders = 0
+    const view = renderHook(
+      (input: Input) => {
+        renders++
+        return useHook(input)
+      },
+      { initialProps, wrapper: CatchRenderError }
+    )
+    return {
+      ...view,
+      /** Renders since the last call. */
+      takeRenders: () => {
+        const count = renders
+        renders = 0
+        return count
+      },
+    }
+  }
+
+  // A loop renders until React gives up after 25 retries.
+  const SETTLED_RENDERS = 8
+
+  it.each([
+    [0, 0],
+    [1, 1],
+    [3, 2],
+  ])(
+    'loads %i points once and settles',
+    async (pointCount, expectedFeatures) => {
+      const { result, takeRenders } = renderInline(
+        () =>
+          useClusterer(points().slice(0, pointCount), MAP_DIMENSIONS, REGION),
+        undefined
+      )
+      await flush()
+
+      expect(renderError).toBeNull()
+      expect(result.current[0]).toHaveLength(expectedFeatures)
+      expect(result.current[1].isLoaded).toBe(true)
+      expect(fakeClusterEngineStats.created).toBe(1)
+      expect(takeRenders()).toBeLessThanOrEqual(SETTLED_RENDERS)
+    }
+  )
+
+  it('settles under StrictMode', async () => {
+    const { result } = renderHook(
+      () => useClusterer(points(), MAP_DIMENSIONS, REGION),
+      {
+        wrapper: ({ children }) => (
+          <StrictMode>
+            <CatchRenderError>{children}</CatchRenderError>
+          </StrictMode>
+        ),
+      }
+    )
+    await flush()
+
+    expect(renderError).toBeNull()
+    expect(result.current[0]).toHaveLength(2)
+  })
+
+  it('serves the newest properties without a rebuild', async () => {
+    const { result, rerender, takeRenders } = renderInline(
+      ({ title }) => useClusterer(points(title), MAP_DIMENSIONS, REGION),
+      { title: 'first' }
+    )
+    await flush()
+
+    for (const title of ['first', 'second', 'third']) {
+      takeRenders()
+      rerender({ title })
+      await flush()
+
+      expect(renderError).toBeNull()
+      expect(takeRenders()).toBeLessThanOrEqual(SETTLED_RENDERS)
+      const [clusters, supercluster] = result.current
+      const { cluster_id } = clusters.find(isClusterFeature)!.properties
+      expect(
+        supercluster.getLeaves(cluster_id).map((leaf) => leaf.properties.title)
+      ).toEqual([title, title])
+      expect(
+        supercluster
+          .getChildren(cluster_id)
+          .map((child) => (child.properties as Props).title)
+      ).toEqual([title, title])
+    }
+    expect(fakeClusterEngineStats.created).toBe(1)
+  })
+
+  it('rebuilds once when a coordinate changes', async () => {
+    const { result, rerender, takeRenders } = renderInline(
+      ({ longitude }) =>
+        useClusterer(
+          [...points(), point('d', longitude, 37.77)],
+          MAP_DIMENSIONS,
+          REGION
+        ),
+      { longitude: -122.44 }
+    )
+    await flush()
+    takeRenders()
+
+    rerender({ longitude: -122.43 })
+    await flush()
+
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(2)
+    expect(takeRenders()).toBeLessThanOrEqual(SETTLED_RENDERS)
+    expect(
+      result.current[0].map((feature) => feature.geometry.coordinates[0])
+    ).toContain(-122.43)
+  })
+
+  it('rebuilds once when a clusterProperties value or config changes', async () => {
+    const { result, rerender, takeRenders } = renderInline(
+      ({ weight, sum }) =>
+        useClusterer(points('old', weight), MAP_DIMENSIONS, REGION, {
+          clusterProperties: sum ? SUM_WEIGHTS!.map((c) => ({ ...c })) : [],
+        }),
+      { weight: 1, sum: true }
+    )
+    const weight = () =>
+      result.current[0].find(isClusterFeature)!.properties.weight
+    await flush()
+    expect(renderError).toBeNull()
+    expect(weight()).toBe(2)
+
+    rerender({ weight: 2, sum: true })
+    await flush()
+    expect(weight()).toBe(4)
+    expect(fakeClusterEngineStats.created).toBe(2)
+
+    // Not aggregated: the new weights are no content.
+    rerender({ weight: 2, sum: false })
+    await flush()
+    rerender({ weight: 3, sum: false })
+    await flush()
+    expect(fakeClusterEngineStats.created).toBe(3)
+
+    takeRenders()
+    rerender({ weight: 3, sum: true })
+    await flush()
+    expect(renderError).toBeNull()
+    expect(weight()).toBe(6)
+    expect(fakeClusterEngineStats.created).toBe(4)
+    expect(takeRenders()).toBeLessThanOrEqual(SETTLED_RENDERS)
+  })
+
+  it('settles with an isSameFeature created inline', async () => {
+    const { result, rerender, takeRenders } = renderInline(
+      ({ title }) =>
+        useClusterIndex(
+          points(title),
+          MAP_DIMENSIONS,
+          REGION,
+          undefined,
+          (previous, next) =>
+            previous.properties.title === next.properties.title
+        ),
+      { title: 'old' }
+    )
+    await flush()
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(1)
+    takeRenders()
+
+    rerender({ title: 'new' })
+    await flush()
+
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(2)
+    expect(result.current.isCurrent).toBe(true)
+    expect(takeRenders()).toBeLessThanOrEqual(SETTLED_RENDERS)
+  })
+})
+
+describe('useClusterer after repeated property changes', () => {
+  /** Leaf titles of the one cluster in view. */
+  function leafTitles([clusters, supercluster]: ReturnType<
+    typeof useClusterer<Props>
+  >) {
+    const { cluster_id } = clusters.find(isClusterFeature)!.properties
+    return supercluster
+      .getLeaves(cluster_id)
+      .map((leaf) => leaf.properties.title)
+  }
+
+  it('still rebuilds for the next coordinate change, then for the way back', async () => {
+    const { result, rerender } = renderClusterer(points('0'))
+    await flush()
+    for (const title of ['1', '2', '3']) {
+      rerender({ data: points(title) })
+      await flush()
+    }
+    expect(fakeClusterEngineStats.created).toBe(1)
+
+    const moved = points('4')
+    moved[2] = point('c', -122.41, 37.79, '4')
+    rerender({ data: moved })
+    await flush()
+    expect(fakeClusterEngineStats.created).toBe(2)
+    expect(result.current[0]).toContain(moved[2]!)
+
+    rerender({ data: points('5') })
+    await flush()
+    expect(fakeClusterEngineStats.created).toBe(3)
+    expect(leafTitles(result.current)).toEqual(['5', '5'])
+  })
+
+  it('compares only the points replaced since the last array', async () => {
+    let compared = 0
+    const isSameFeature = () => {
+      compared++
+      return true
+    }
+    let data = points('old')
+    const { rerender } = renderHook(
+      ({ data }) =>
+        useClusterIndex(data, MAP_DIMENSIONS, REGION, undefined, isSameFeature),
+      { initialProps: { data } }
+    )
+    await flush()
+
+    for (const replaced of [0, 1, 2]) {
+      compared = 0
+      const renamed = points('new')
+      data = data.map((feature, i) => (i === replaced ? renamed[i]! : feature))
+      rerender({ data })
+      await flush()
+      expect(compared).toBe(1)
+    }
+    expect(fakeClusterEngineStats.created).toBe(1)
+  })
+
+  it('compares under the current clusterProperties only', async () => {
+    const sum: SuperclusterOptions = {
+      clusterProperties: [{ source: 'weight', reduce: 'sum' }],
+    }
+    const light = points('old', 1)
+    const { result, rerender } = renderHook(
+      ({ data, options }) =>
+        useClusterer(data, MAP_DIMENSIONS, REGION, options),
+      {
+        initialProps: {
+          data: light,
+          options: undefined as SuperclusterOptions | undefined,
+        },
+      }
+    )
+    await flush()
+
+    // The same content while nothing aggregates the weights, and new content
+    // once something does, though the index then starts from `light` again.
+    rerender({ data: points('old', 2), options: undefined })
+    await flush()
+    rerender({ data: light, options: sum })
+    await flush()
+    rerender({ data: points('old', 2), options: sum })
+    await flush()
+
+    expect(fakeClusterEngineStats.created).toBe(3)
+    expect(result.current[0].find(isClusterFeature)!.properties.weight).toBe(4)
+  })
+
+  it('ignores the data of a transition that never commits', async () => {
+    type Input = { data: PointFeature<Props>[]; wait: boolean }
+    const never = new Promise<void>(() => {})
+    let committed: ReturnType<typeof useClusterer<Props>> | null = null
+    let abandonedRenders = 0
+    let setInput: (input: Input) => void = () => {}
+    function Screen({ data, wait }: Input) {
+      const result = useClusterer(data, MAP_DIMENSIONS, REGION)
+      if (wait) {
+        abandonedRenders++
+        use(never)
+      }
+      useEffect(() => {
+        committed = result
+      })
+      return null
+    }
+    function App() {
+      const [input, set] = useState({ data: points('shown'), wait: false })
+      setInput = set
+      return (
+        <Suspense>
+          <Screen {...input} />
+        </Suspense>
+      )
+    }
+    render(<App />, { wrapper: CatchRenderError })
+    await flush()
+
+    // Once with the same content, once with other content.
+    const moved = [...points('abandoned'), point('d', -122.44, 37.77)]
+    for (const data of [points('abandoned'), moved]) {
+      abandonedRenders = 0
+      await act(async () => {
+        startTransition(() => setInput({ data, wait: true }))
+      })
+      expect(abandonedRenders).toBeGreaterThan(0)
+      expect(fakeClusterEngineStats.created).toBe(1)
+      expect(leafTitles(committed!)).toEqual(['shown', 'shown'])
+    }
+
+    await act(async () => setInput({ data: points('next'), wait: false }))
+    await flush()
+
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(1)
+    expect(leafTitles(committed!)).toEqual(['next', 'next'])
+  })
+})
+
+describe('useClusterer hidden by Activity', () => {
+  const A = points('A')
+  const B = [
+    point('d', -122.42, 37.77, 'B'),
+    point('e', -122.41, 37.76, 'B'),
+    point('f', -122.4, 37.8, 'B'),
+  ]
+
+  function createScreen() {
+    let current: ReturnType<typeof useClusterer<Props>> | null = null
+    function Screen({ data }: { data: PointFeature<Props>[] }) {
+      current = useClusterer(data, MAP_DIMENSIONS, REGION)
+      return null
+    }
+    return {
+      latest: () => current!,
+      tree: (mode: 'visible' | 'hidden', data: PointFeature<Props>[]) => (
+        <CatchRenderError>
+          <Activity mode={mode}>
+            <Screen data={data} />
+          </Activity>
+        </CatchRenderError>
+      ),
+    }
+  }
+
+  // Hidden renders run without effects, so nothing an effect wrote is current.
+  it.each([
+    ['as many points', B],
+    ['fewer points', B.slice(0, 1)],
+    ['more points', [...B, point('g', -122.43, 37.79, 'B')]],
+  ])('shows A again after A, hidden, B with %s, A', async (_name, other) => {
+    const { tree, latest } = createScreen()
+    const { rerender } = render(tree('visible', A))
+    await flush()
+    const newestA = points('A again')
+    for (const [mode, data] of [
+      ['hidden', A],
+      ['hidden', other],
+      ['hidden', newestA],
+      ['visible', newestA],
+    ] as const) {
+      rerender(tree(mode, data))
+      await flush()
+    }
+
+    expect(renderError).toBeNull()
+    const [clusters, supercluster] = latest()
+    expect(clusters).toHaveLength(2)
+    expect(clusters).toContain(newestA[2]!)
+    const { cluster_id } = clusters.find(isClusterFeature)!.properties
+    expect(supercluster.getLeaves(cluster_id)).toEqual(newestA.slice(0, 2))
+  })
+
+  it('serves the newest properties received while hidden', async () => {
+    const { tree, latest } = createScreen()
+    const { rerender } = render(tree('visible', A))
+    await flush()
+    const newest = points('newest')
+    for (const [mode, data] of [
+      ['hidden', points('newer')],
+      ['hidden', newest],
+      ['visible', newest],
+    ] as const) {
+      rerender(tree(mode, data))
+      await flush()
+    }
+
+    expect(renderError).toBeNull()
+    // The hide destroyed the first engine; its content never changed.
+    expect(fakeClusterEngineStats.created).toBe(2)
+    const [clusters, supercluster] = latest()
+    const { cluster_id } = clusters.find(isClusterFeature)!.properties
+    expect(supercluster.getLeaves(cluster_id)).toEqual(newest.slice(0, 2))
   })
 })
 
