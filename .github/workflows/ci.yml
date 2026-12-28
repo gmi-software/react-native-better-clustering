@@ -83,6 +83,11 @@ jobs:
         working-directory: package
         run: bun run typecheck
 
+      # The tests themselves need a simulator or an emulator, so they don't run
+      # here.
+      - name: Typecheck the end-to-end tests
+        run: bun run e2e:typecheck
+
       - name: Build
         working-directory: package
         run: bun run build
