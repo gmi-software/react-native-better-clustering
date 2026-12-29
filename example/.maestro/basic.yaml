@@ -10,7 +10,9 @@ name: Basic
       id: hud-engine-builds
       text: 'Engine builds: 1'
     timeout: 30000
-# Clusters are on screen without a gesture, and they hold every marker.
+# Clusters are on screen without a gesture. The count alone is not enough: it
+# includes clusters just outside the screen. With every point in view as well,
+# the map shows the whole country.
 - extendedWaitUntil:
     visible:
       id: hud-clusters

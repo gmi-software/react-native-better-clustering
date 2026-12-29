@@ -14,7 +14,8 @@ export const stats = {
   markersMounted: 0,
   /**
    * Clusters in the last `onMarkersChange` a scenario reported; `null` until
-   * it has reported one.
+   * it has reported one. Like the callback, it covers the region plus half its
+   * size on each side, so some of them can be off screen.
    */
   clusters: null as number | null,
   /** Custom renderCluster: bubbles drawn by the app that are mounted now. */
