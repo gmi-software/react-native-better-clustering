@@ -95,10 +95,10 @@ it.
   linkage failed in `react-native-maps` 1.27.2 and in Nitro 0.37.2, also without
   this library. Static linkage works.
 - **A map across the 180° meridian on Android.** `react-native-maps` reports a
-  negative `longitudeDelta` there. If you pass that region back in the `region`
-  prop, the map can jump to longitude 0°. We found this in the code of
-  `react-native-maps` 1.27.2 and 1.29.11, and did not confirm it on a device. To
-  avoid it, use `initialRegion` and move the map with `animateToRegion`.
+  negative `longitudeDelta` there. If you pass that region back, in the `region`
+  prop or to `animateToRegion`, the map can jump to longitude 0°. To avoid it,
+  add 360 to a negative `longitudeDelta` first. We found this in the code of
+  `react-native-maps` 1.27.2 and 1.29.11, and did not confirm it on a device.
 
 ## Migrate from react-native-map-clustering
 
