@@ -1,3 +1,9 @@
+import { isClusterFeature } from 'react-native-better-clustering/geojson'
+import type {
+  ClusterFeature,
+  PointFeature,
+} from 'react-native-better-clustering/geojson'
+
 /**
  * Counters behind the dev HUD. Written from effects and refs, never during
  * render, and sampled by the HUD on a timer, so counting never re-renders a
@@ -6,6 +12,16 @@
 export const stats = {
   /** `CountedMarker`s mounted right now. */
   markersMounted: 0,
+  /**
+   * Clusters in the last `onMarkersChange` a scenario reported; `null` until
+   * it has reported one. Like the callback, it covers the region plus half its
+   * size on each side, so some of them can be off screen.
+   */
+  clusters: null as number | null,
+  /** Custom renderCluster: bubbles drawn by the app that are mounted now. */
+  customClustersMounted: 0,
+  /** When the open scenario was picked in the menu, by `performance.now()`. */
+  openedAt: 0,
   /** `CountedMarker` mounts since the last reset. */
   markerMounts: 0,
   /** Cluster indexes `MapView` built and swapped in since the last reset. */
@@ -23,7 +39,14 @@ export const stats = {
   maxIndexLagMs: null as number | null,
 }
 
-/** Resets the counters; `markersMounted` is a live gauge, so it stays. */
+/** Starts the stats of a scenario picked in the menu, before it renders. */
+export function startStats(): void {
+  resetStats()
+  stats.clusters = null
+  stats.openedAt = performance.now()
+}
+
+/** Resets the counters. The live gauges, such as `markersMounted`, stay. */
 export function resetStats(): void {
   stats.markerMounts = 0
   stats.engineBuilds = 0
@@ -40,6 +63,21 @@ export function recordMarkerMount(): () => void {
   return () => {
     stats.markersMounted -= 1
   }
+}
+
+/** Records a mount of a bubble drawn by the app, and returns its unmount. */
+export function recordCustomClusterMount(): () => void {
+  stats.customClustersMounted += 1
+  return () => {
+    stats.customClustersMounted -= 1
+  }
+}
+
+/** Records how many of the features from `onMarkersChange` are clusters. */
+export function recordClusters(
+  features: Array<PointFeature | ClusterFeature>
+): void {
+  stats.clusters = features.filter(isClusterFeature).length
 }
 
 export function recordEngineBuild(): void {

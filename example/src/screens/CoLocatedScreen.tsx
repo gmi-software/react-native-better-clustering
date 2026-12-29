@@ -16,6 +16,7 @@ import {
   regionAtZoom,
 } from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
+import { recordClusters } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 
 /** Five units of one building: small enough to spiderfy. */
@@ -68,7 +69,10 @@ export function CoLocatedScreen() {
         ref={mapRef}
         initialRegion={POLAND_REGION}
         onClusterPress={(_cluster, markers) => setPressedCount(markers.length)}
-        onMarkersChange={(features) => setVisiblePoints(countPoints(features))}
+        onMarkersChange={(features) => {
+          recordClusters(features)
+          setVisiblePoints(countPoints(features))
+        }}
         style={styles.map}
         superClusterRef={engineRef}
         testID="map"

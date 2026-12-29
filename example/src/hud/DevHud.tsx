@@ -6,14 +6,15 @@ const SAMPLE_INTERVAL_MS = 500
 
 interface Sample {
   fps: number
+  clusters: number | null
   markersMounted: number
   markerMounts: number
   engineBuilds: number
 }
 
 /**
- * JS FPS, marker mounts and engine builds, sampled twice a second. It owns its
- * state, so its updates never re-render the scenario under it.
+ * JS FPS, clusters, marker mounts and engine builds, sampled twice a second. It
+ * owns its state, so its updates never re-render the scenario under it.
  */
 export function DevHud() {
   const [sample, setSample] = useState<Sample>(() => ({ fps: 0, ...stats }))
@@ -47,6 +48,9 @@ export function DevHud() {
     <View style={styles.hud} pointerEvents="box-none">
       <Text style={styles.line} testID="hud-fps">
         JS FPS: {sample.fps}
+      </Text>
+      <Text style={styles.line} testID="hud-clusters">
+        Clusters: {sample.clusters ?? '–'}
       </Text>
       <Text style={styles.line} testID="hud-markers-mounted">
         Markers mounted: {sample.markersMounted}

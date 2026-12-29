@@ -3,6 +3,12 @@ appId: com.nitromapcluster.example
 ---
 - launchApp:
     clearState: true
+# Scrolling only goes down: started before the menu renders, it passes the
+# first scenarios and never finds them.
+- extendedWaitUntil:
+    visible:
+      id: scenario-menu
+    timeout: 60000
 - scrollUntilVisible:
     element:
       id: scenario-${SCENARIO}

@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar'
 import { useCallback, useState } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import { resetStats } from './src/hud/stats'
+import { startStats } from './src/hud/stats'
 import { ScenarioMenu } from './src/ScenarioMenu'
 import { ScenarioScreen } from './src/ScenarioScreen'
 import { SCENARIOS } from './src/scenarios'
@@ -12,7 +12,7 @@ export default function App() {
 
   const open = (id: string) => {
     // Each scenario starts its HUD counters from zero.
-    resetStats()
+    startStats()
     setScenarioId(id)
   }
   const close = useCallback(() => setScenarioId(null), [])

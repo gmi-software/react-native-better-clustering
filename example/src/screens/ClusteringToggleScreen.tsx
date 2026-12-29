@@ -9,13 +9,15 @@ import {
 } from '../components/Controls'
 import { generatePoints, KRAKOW_BOUNDS, KRAKOW_REGION } from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
+import { recordClusters } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 
 const POINTS = generatePoints(300, KRAKOW_BOUNDS, 9)
 
 /**
  * `clusteringEnabled` on a mounted map: off renders every marker as is, on
- * clusters them again.
+ * clusters them again. While it is off the map reports an empty list, so the
+ * HUD shows no clusters (`Clusters: 0`).
  */
 export function ClusteringToggleScreen() {
   const engineRef = useEngineBuildCounter()
@@ -26,6 +28,7 @@ export function ClusteringToggleScreen() {
       <MapView
         clusteringEnabled={clusteringEnabled}
         initialRegion={KRAKOW_REGION}
+        onMarkersChange={recordClusters}
         style={styles.map}
         superClusterRef={engineRef}
       >

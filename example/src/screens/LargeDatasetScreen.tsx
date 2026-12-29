@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { useMemo, useState } from 'react'
+import { Dimensions, StyleSheet } from 'react-native'
 import MapView from 'react-native-better-clustering'
 import { ControlPanel, ControlRow, StatusText } from '../components/Controls'
 import {
@@ -9,21 +9,28 @@ import {
   POLAND_REGION,
 } from '../data'
 import { CountedMarker } from '../hud/CountedMarker'
+import { recordClusters, stats } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 
 /**
+ * About twice the default: at the default radius this many markers cover the
+ * map with overlapping bubbles and stall every zoom step.
+ */
+const RADIUS = 56
+
+/** What `MapView` uses without a `radius`: 6% of the window width. */
+const DEFAULT_RADIUS = Math.round(Dimensions.get('window').width * 0.06)
+
+/**
  * `count` markers across Poland, all inside the initial region. Reports the
- * time from mount to the first markers, the cold-mount number #20 tracks.
+ * time from the tap that opened the scenario to the first markers, so it
+ * covers generating the points and the first render: the cold-mount number
+ * #20 tracks.
  */
 export function LargeDatasetScreen({ count }: { count: number }) {
   const engineRef = useEngineBuildCounter()
   const [visiblePoints, setVisiblePoints] = useState(0)
   const [firstMarkersMs, setFirstMarkersMs] = useState<number | null>(null)
-  const mountedAtRef = useRef(0)
-
-  useEffect(() => {
-    mountedAtRef.current = performance.now()
-  }, [])
 
   // Built once: new children on every status update would make `MapView`
   // convert and compare every marker again.
@@ -45,14 +52,13 @@ export function LargeDatasetScreen({ count }: { count: number }) {
     <>
       <MapView
         initialRegion={POLAND_REGION}
-        // About twice the default: at the default radius this many markers
-        // cover the map with overlapping bubbles and stall every zoom step.
-        radius={56}
+        radius={RADIUS}
         onMarkersChange={(features) => {
+          recordClusters(features)
           setVisiblePoints(countPoints(features))
           setFirstMarkersMs(
             (previous) =>
-              previous ?? Math.round(performance.now() - mountedAtRef.current)
+              previous ?? Math.round(performance.now() - stats.openedAt)
           )
         }}
         style={styles.map}
@@ -67,6 +73,9 @@ export function LargeDatasetScreen({ count }: { count: number }) {
             Visible points: {visiblePoints}
           </StatusText>
         </ControlRow>
+        <StatusText testID="radius">
+          Radius: {RADIUS} (default {DEFAULT_RADIUS})
+        </StatusText>
         <StatusText testID="first-markers">
           First markers:{' '}
           {firstMarkersMs == null ? 'loading…' : `${firstMarkersMs} ms`}

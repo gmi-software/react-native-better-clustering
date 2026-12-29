@@ -1,23 +1,38 @@
+import { Fragment } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { SCENARIOS } from './scenarios'
+import { SECTIONS } from './scenarios'
 
 export function ScenarioMenu({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} testID="scenario-menu">
         <Text style={styles.heading}>Scenarios</Text>
-        {SCENARIOS.map((scenario) => (
-          <Pressable
-            key={scenario.id}
-            accessibilityRole="button"
-            onPress={() => onOpen(scenario.id)}
-            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
-            testID={`scenario-${scenario.id}`}
-          >
-            <Text style={styles.title}>{scenario.title}</Text>
-            <Text style={styles.description}>{scenario.description}</Text>
-          </Pressable>
+        {SECTIONS.map((section) => (
+          <Fragment key={section.id}>
+            <Text
+              accessibilityRole="header"
+              style={styles.section}
+              testID={`section-${section.id}`}
+            >
+              {section.title}
+            </Text>
+            {section.scenarios.map((scenario) => (
+              <Pressable
+                key={scenario.id}
+                accessibilityRole="button"
+                onPress={() => onOpen(scenario.id)}
+                style={({ pressed }) => [
+                  styles.item,
+                  pressed && styles.pressed,
+                ]}
+                testID={`scenario-${scenario.id}`}
+              >
+                <Text style={styles.title}>{scenario.title}</Text>
+                <Text style={styles.description}>{scenario.description}</Text>
+              </Pressable>
+            ))}
+          </Fragment>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -38,6 +53,12 @@ const styles = StyleSheet.create({
     color: '#111827',
     fontSize: 28,
     fontWeight: '700',
+  },
+  section: {
+    marginTop: 8,
+    color: '#4B5563',
+    fontSize: 15,
+    fontWeight: '600',
   },
   item: {
     gap: 4,

@@ -5,7 +5,7 @@ import { DevHud } from './hud/DevHud'
 import { HudVisibilityContext } from './hud/HudVisibility'
 import type { Scenario } from './scenarios'
 
-/** A scenario under a header with a way back, and the dev HUD over it. */
+/** A scenario under a header with a way back, and a dev HUD it can hide. */
 export function ScenarioScreen({
   scenario,
   onBack,
@@ -35,11 +35,19 @@ export function ScenarioScreen({
           onPress={onBack}
           testID="back"
         >
-          <Text style={styles.back}>‹ Scenarios</Text>
+          <Text style={styles.link}>‹ Scenarios</Text>
         </Pressable>
         <Text numberOfLines={1} style={styles.title}>
           {scenario.title}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => setHudHidden((hidden) => !hidden)}
+          testID="hud-toggle"
+        >
+          <Text style={styles.link}>{hudHidden ? 'Show HUD' : 'Hide HUD'}</Text>
+        </Pressable>
       </View>
       <View style={styles.body}>
         <HudVisibilityContext.Provider value={setHudHidden}>
@@ -65,7 +73,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#D1D5DB',
   },
-  back: {
+  link: {
     color: '#0F52FF',
     fontSize: 16,
   },
