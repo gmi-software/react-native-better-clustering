@@ -6,12 +6,17 @@ import { fakeReanimated } from '../__tests__/fakes/fakeReanimated'
 import type { ClusterFeature } from '../geojson/types'
 import type { ClusterMarkerProps } from './ClusterMarker'
 
+const textProps: Array<Record<string, unknown>> = []
+
 // Registered before the module under test is imported (below), so its
 // react-native / reanimated / maps imports resolve to these stubs.
 mock.module('react-native', () => ({
   Platform: { select: (options: Record<string, unknown>) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
-  Text: 'Text',
+  Text: (props: { children?: React.ReactNode }) => {
+    textProps.push(props)
+    return React.createElement('rn-text', null, props.children)
+  },
   View: 'View',
 }))
 
@@ -338,6 +343,49 @@ describe('ClusterMarker redraw', () => {
     )
 
     expect(redraw).not.toHaveBeenCalled()
+  })
+})
+
+describe('ClusterMarker count', () => {
+  beforeEach(() => {
+    textProps.length = 0
+  })
+
+  it('keeps the count on one line inside the bubble at large text sizes', () => {
+    render(<ClusterMarker {...baseProps()} />)
+
+    expect(textProps.at(-1)).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+      maxFontSizeMultiplier: 1.3,
+    })
+  })
+
+  it.each([
+    [999, '999'],
+    [1_000, '1k'],
+    [1_250, '1.3k'],
+    [9_999, '10k'],
+    [999_499, '999k'],
+    [999_500, '1M'],
+    [999_999, '1M'],
+    [1_000_000, '1M'],
+    [1_250_000, '1.3M'],
+    [9_999_999, '10M'],
+    [12_345_678, '12M'],
+  ])('shows %i markers as %s', (count, label) => {
+    const { queryByText } = render(
+      <ClusterMarker
+        {...baseProps({
+          feature: {
+            ...CLUSTER,
+            properties: { ...CLUSTER.properties, point_count: count },
+          },
+        })}
+      />
+    )
+
+    expect(queryByText(label)).not.toBeNull()
   })
 })
 

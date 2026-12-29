@@ -16,6 +16,12 @@ const HALO_SCALE = 1.18
 const SHADOW_PADDING = 6
 
 /**
+ * How far the system text size may enlarge the count. The bubble does not grow
+ * with it, so a larger count would not fit: it wrapped, and `6.8k` read `6.8`.
+ */
+const MAX_FONT_SIZE_MULTIPLIER = 1.3
+
+/**
  * How long a fade-in or glide waits before it starts. Mounting a zoom step's
  * bubbles (a hundred or more annotations around the screen) can hold the UI
  * thread for a few hundred milliseconds, and Reanimated times animations by
@@ -182,6 +188,11 @@ function clusterBubbleMetrics(pointCount: number): {
 }
 
 function formatClusterCount(count: number): string {
+  // From where thousands would round up to `1000k`.
+  if (count >= 999_500) {
+    const millions = count / 1_000_000
+    return `${millions.toFixed(millions < 9.95 ? 1 : 0).replace(/\.0$/, '')}M`
+  }
   if (count >= 10_000) {
     return `${Math.round(count / 1000)}k`
   }
@@ -334,6 +345,9 @@ function ClusterMarker({
           ]}
         >
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
             style={[
               styles.text,
               {
