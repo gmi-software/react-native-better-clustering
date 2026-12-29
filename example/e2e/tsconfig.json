@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "include": ["."],
+  "exclude": ["output"],
+  "compilerOptions": {
+    "strict": true,
+    // Node runs these files as they are, and wants the whole name.
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true
+  }
+}

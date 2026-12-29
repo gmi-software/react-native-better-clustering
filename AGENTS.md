@@ -5,7 +5,7 @@ This guide helps automated agents submit high-quality PRs for this repo.
 ## Repo map
 
 - `package/` is the published library (`react-native-better-clustering`, TypeScript + native code via Nitro).
-- `example/` is an Expo app used for manual verification.
+- `example/` is an Expo app used for manual verification and by the end-to-end tests (`example/e2e/`).
 - `docs/` is the technical documentation (Docusaurus, English). User-facing docs live under `docs/docs/` (API, setup, guides, troubleshooting, etc.). Run `bun run docs:start` or `bun run docs:build` from root.
 - Root `package.json` defines the Bun workspace, pins Bun (`packageManager`), and holds the repo-wide lint/format/commitlint tooling (`eslint.config.mjs`, `.prettierrc`, `commitlint.config.js`, `.husky/`).
 - `package/cpp/` is the shared C++ engine (compiled by the podspec and `android/CMakeLists.txt` from explicit source lists); `package/bench/` is the core benchmark (`bun run bench`) and its CI gate, plus the JS-path benchmark (`bun run bench:js`, `package/bench/js/`); `package/scripts/` holds the npm package checks; `package/test/setup.ts` is the `bun test` preload.
@@ -30,7 +30,7 @@ A single `bun install` at the root installs every workspace (`package`, `example
 - Verify the npm package: `cd package && bun run verify:pack && bun run verify:exports` (both run in CI)
 - Benchmark the C++ core: `cd package && bun run bench` (see `package/bench/README.md`; instruction counts need Linux and valgrind). The JS paths: `cd package && bun run bench:js`
 - Run example: `cd example && bunx expo prebuild && bunx expo run:ios` or `bunx expo run:android`
-- Example end-to-end flows: `cd example && bun run e2e` (Maestro, against a Release build; see CONTRIBUTING.md)
+- Example end-to-end tests: `bun run e2e:ios` or `bun run e2e:android` (e2e.com, in `example/e2e/`, against an installed Release build; see CONTRIBUTING.md). Typecheck them with `bun run e2e:typecheck`
 - Docs (dev): `bun run docs:start`. Docs (build): `bun run docs:build`
 - Release: CI only, tag-driven — never run release-it or `npm publish` locally. See `RELEASING.md`.
 
