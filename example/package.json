@@ -6,6 +6,7 @@
   "scripts": {
     "start": "expo start --dev-client",
     "android": "expo run:android",
+    "android:release": "cd android && ./gradlew :app:createBundleReleaseJsAndAssets --rerun assembleRelease",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild --clean",
     "e2e": "maestro test .maestro"

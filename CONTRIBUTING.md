@@ -73,13 +73,28 @@ bunx expo run:android
 
 The app opens on a menu of scenarios, defined in `example/src/scenarios.tsx`. Add one when a bug needs a real map to reproduce.
 
+### Building the Android Release app
+
+After `bunx expo prebuild`, with `ANDROID_HOME` set and JDK 17 as `JAVA_HOME`, build and install it from `example/`:
+
+```bash
+bun run android:release
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+Use this script instead of `bunx expo run:android --variant release` or a plain `./gradlew assembleRelease`. Gradle only tracks the JS files under `example/`, while Metro bundles the library from `package/src`, so after a change to the library alone those commands can reuse the old bundle: the APK runs the old code without any error. The script creates the bundle again on every run.
+
+Extra arguments go to Gradle. For example, `bun run android:release -PreactNativeArchitectures=arm64-v8a` builds for one ABI only, which is faster.
+
+Xcode bundles on every build, so iOS needs no such step.
+
 ### End-to-end flows
 
 `example/.maestro/` holds a [Maestro](https://maestro.mobile.dev) flow for each scenario. The flows assert on the dev HUD and on each scenario's status text, not on map annotations. Run them against a Release build: it embeds the JS bundle, while a Debug build opens the dev client launcher first.
 
 ```bash
 cd example
-bunx expo run:ios --configuration Release   # or: bunx expo run:android --variant release
+bunx expo run:ios --configuration Release   # Android: see "Building the Android Release app"
 bun run e2e
 ```
 
@@ -90,7 +105,7 @@ react-native-better-clustering/
 ├── package/              # Main library package (react-native-better-clustering)
 │   ├── src/              # TypeScript source
 │   │   ├── compat/       # Primary MapView entry (root export)
-│   │   ├── clusterer/    # Legacy render helper (undocumented subpath)
+│   │   ├── clusterer/    # Legacy render helper, `/clusterer` subpath
 │   │   ├── engine/       # Supercluster engine bindings
 │   │   ├── hooks/        # React hooks (useClusterer), advanced subpath
 │   │   ├── specs/        # Nitro Module specifications (*.nitro.ts)
