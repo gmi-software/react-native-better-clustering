@@ -58,7 +58,9 @@ The index is rebuilt only when the points' coordinates, their order, or a
 
 - A new `data` array with the same content keeps the index and the returned
   `features` array. Leaf queries (`getLeaves`, `getChildren`) return the newest
-  feature objects, so changed properties show up there without a rebuild.
+  feature objects from the next render on, and in handlers and effects that run
+  later, so changed properties show up there without a rebuild. In the render
+  that brings the new `data`, they still return the previous objects.
   Point features already in `features` keep their identity until the region
   changes or the index is rebuilt, for example for a new option, and then come
   back as the newest objects. A region change in the same render as the new
@@ -94,9 +96,90 @@ const [clusters] = useClusterer(geoJsonPoints, dimensions, region, {
 })
 ```
 
-> **Memoize `data`:** build GeoJSON features with `coordsToGeoJSONFeature` inside
-> `useMemo`. Inline arrays no longer rebuild the C++ index, but each render
-> still compares every point against the previous array.
+### Keep `data` stable
+
+Build the GeoJSON features with `coordsToGeoJSONFeature` inside `useMemo`.
+In 1.2.0, an array that you build inline, in every render, stops the app with
+React's "Too many re-renders" error. Inline arrays work in 1.3.0+, but each
+render still compares every point against the previous array. Two more rules, for
+every version:
+
+- **Never change an array, or a feature in it, after you passed it to the
+  hook.** The hook compares new data with the array it already has. If you push
+  a point to that array, or edit a coordinate in it, the hook compares the
+  change with itself. It can then miss the change or throw. Make a new array,
+  with new objects for the points that change.
+- **Don't compute positions from the clock while rendering.** If a coordinate
+  depends on `Date.now()`, every render has new points, and React stops with
+  "Too many re-renders". Compute such positions in a timer or an event handler
+  and keep them in state.
+
+### Marker keys
+
+Don't use `cluster_id` as a React `key`. Every new index numbers its clusters
+again, so one added point can give every cluster another id, and then React
+mounts all markers again. See [Cluster ids](./engine.md#cluster-ids).
+
+Use the id of the cluster's first point instead:
+
+```tsx
+import { isClusterFeature } from 'react-native-better-clustering/geojson'
+import { useClusterer } from 'react-native-better-clustering/hooks'
+
+function Markers({ points, dimensions, region }) {
+  const [clusters, supercluster] = useClusterer(points, dimensions, region)
+
+  return clusters.map((feature) => {
+    let key = `point-${feature.properties?.id}`
+
+    if (isClusterFeature(feature)) {
+      const { cluster_id } = feature.properties
+      const [firstPoint] = supercluster.isLoaded
+        ? supercluster.getLeaves(cluster_id, 1)
+        : []
+      key = firstPoint
+        ? `cluster-${firstPoint.properties?.id}`
+        : `cluster-id-${cluster_id}`
+    }
+
+    return <MyMarker key={key} feature={feature} />
+  })
+}
+```
+
+- Every point needs its own `properties.id`, which must stay the same when the
+  data changes. If your ids are on the GeoJSON feature itself, use `feature.id`
+  and `firstPoint.id`.
+- The key stays the same while the first point stays in the cluster. With
+  `minPoints` 2, the default, the first point is the one that comes first in
+  `data`. With a higher `minPoints` it can be another one, so the key changes a
+  little more often.
+- Use the `supercluster` that the hook returned together with these clusters.
+  The `isLoaded` check is for a screen that React hides and shows again
+  (`<Activity>`): for one render the hook returns the old clusters, but their
+  index is already destroyed, and a query would throw.
+
+### Loading or no results
+
+The hook returns `[]` while the first index builds, and also when no point is in
+view. `supercluster.isLoaded` tells the two apart:
+
+```tsx
+const [clusters, supercluster] = useClusterer(points, dimensions, region)
+
+const status =
+  clusters.length > 0 ? 'ready' : supercluster.isLoaded ? 'empty' : 'loading'
+```
+
+This has two limits:
+
+- **Points that arrive after the mount**, for example from a request. The hook
+  first builds an index of the empty array, so `isLoaded` is already `true`
+  while the index of the new points builds. `status` is then `'empty'` for a
+  moment. To avoid this, mount the component that calls the hook when the points
+  have arrived.
+- **A failed first build.** With `onError`, `isLoaded` stays `false`, so
+  `status` stays `'loading'`. Show the error from `onError`.
 
 ## `stabilizeClusterFeatures`
 

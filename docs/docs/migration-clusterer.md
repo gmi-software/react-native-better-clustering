@@ -39,11 +39,18 @@ dependency, though `/hooks`, `/engine` and `/geojson` don't import it. See
 + // react-native-clusterer's defaults; this package defaults to 1 and 20.
 + const OPTIONS = { minZoom: 0, maxZoom: 16 }
 
++ // `cluster_id` changes with the data, so use the id of the cluster's first point.
++ function clusterKey(cluster, supercluster) {
++   const { cluster_id } = cluster.properties
++   const [first] = supercluster.isLoaded ? supercluster.getLeaves(cluster_id, 1) : []
++   return first ? `cluster-${first.properties?.id}` : `cluster-id-${cluster_id}`
++ }
+
   function Map({ markers }) {
     const mapRef = useRef(null)
     const [region, setRegion] = useState(initialRegion)
 -   const [points] = useClusterer(markers, MAP_DIMENSIONS, region)
-+   const [points] = useClusterer(markers, MAP_DIMENSIONS, region, OPTIONS)
++   const [points, supercluster] = useClusterer(markers, MAP_DIMENSIONS, region, OPTIONS)
 
     return (
       <MapView
@@ -56,8 +63,9 @@ dependency, though `/hooks`, `/engine` and `/geojson` don't import it. See
           <Marker
             key={
               isClusterFeature(point)
-                ? `cluster-${point.properties.cluster_id}`
-                : `point-${point.properties.id}`
+-               ? `cluster-${point.properties.cluster_id}`
++               ? clusterKey(point, supercluster)
+                : `point-${point.properties?.id}`
             }
             coordinate={{
               latitude: point.geometry.coordinates[1],

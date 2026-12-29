@@ -67,6 +67,82 @@ and every query throws after `destroy()`. Unlike supercluster, there is no
 `getTile`, and `load` or `loadAsync` can be called only once per instance:
 create a new one for new points.
 
+For the bbox of a map region, use `regionToBBox(region)` from `/engine` instead
+of computing it from `longitudeDelta`. When the map crosses the 180° meridian on
+Android, `react-native-maps` reports a negative `longitudeDelta`, and
+`regionToBBox` corrects it (1.3.0+). The box it returns is twice as wide and
+twice as high as the region, as in react-native-map-clustering, so clusters just
+outside the screen are ready when the map moves.
+
+## Cluster ids
+
+A `cluster_id` belongs to the index that returned it. Every new index numbers
+its clusters again, so one added point can change the id of every cluster.
+supercluster does the same. An old id can then belong to a different cluster, or
+to none.
+
+- **Use the id with the instance that returned the cluster**, and before the
+  data changes. Don't save it for later.
+- **Don't use it as a React `key`.** See [Marker keys](./hooks.md#marker-keys).
+- **An unknown id is not an error.** `getLeaves` and `getChildren` return `[]`,
+  and `getClusterExpansionZoom` returns `maxZoom`. `getClusterExpansionRegion`
+  returns a small region around latitude 0, longitude 0, so a map that moves
+  there shows the sea near Africa.
+
+### Keep a cluster selected
+
+[`selectedClusterId`](./mapview.md) of `MapView` takes a `cluster_id`, so it is
+only right until the markers change. To keep the highlight, remember a marker of
+the cluster instead, and look for its cluster each time `MapView` reports new
+ones. Give every `Marker` its own `identifier`:
+
+```tsx
+import { useRef, useState } from 'react'
+import MapView from 'react-native-better-clustering'
+import type { Supercluster } from 'react-native-better-clustering/engine'
+import { isClusterFeature } from 'react-native-better-clustering/geojson'
+import { Marker } from 'react-native-maps'
+
+const superClusterRef = useRef<Supercluster | null>(null)
+const selectedMarker = useRef<unknown>(null)
+const [selectedClusterId, setSelectedClusterId] = useState<number>()
+
+<MapView
+  initialRegion={initialRegion}
+  superClusterRef={superClusterRef}
+  selectedClusterId={selectedClusterId}
+  onClusterPress={(cluster, markers) => {
+    selectedMarker.current = markers[0]?.properties.identifier ?? null
+    setSelectedClusterId(cluster.properties.cluster_id)
+  }}
+  onMarkersChange={(features) => {
+    if (selectedMarker.current == null) return
+    const selected = features.filter(isClusterFeature).find((cluster) => {
+      const { cluster_id } = cluster.properties
+      const first = superClusterRef.current?.getLeaves(cluster_id, 1)[0]
+      return first?.properties.identifier === selectedMarker.current
+    })
+    setSelectedClusterId(selected?.properties.cluster_id)
+  }}
+>
+  {places.map((place) => (
+    <Marker
+      key={place.id}
+      identifier={place.id}
+      coordinate={place.coordinate}
+    />
+  ))}
+</MapView>
+```
+
+The highlight stays while that marker is the first one in its cluster. It goes
+away when the marker shows on its own, and when a marker that comes earlier
+joins the cluster.
+
+Read `superClusterRef.current` in handlers and effects, as here, and not while
+rendering: `MapView` sets it after the render, so a render can still see the
+previous index.
+
 ## Lifecycle
 
 Call methods in this order:
