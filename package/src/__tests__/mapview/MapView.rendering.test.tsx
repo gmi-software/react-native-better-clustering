@@ -207,6 +207,8 @@ describe('MapView rendering', () => {
         's1',
         's2',
       ])
+      // No default bubble takes the place of the hidden cluster.
+      expect(clusterLabels(container)).toEqual([])
       expect([...seen].sort()).toEqual([pair.length, GROUP.length])
     }
   )
