@@ -20,10 +20,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Runs first, so a tag on the wrong commit stops before the native build. A
-  # commit on main came through a pull request and its required checks. This
+  # Runs first, so a tag on the wrong commit stops before the native build. It
+  # accepts the commits that pull requests put on main, and no commit of a merged
+  # branch, because the required checks ran for the pull request as a whole. This
   # stops mistakes, not an attacker: GitHub runs the workflow file of the tagged
-  # commit, and that commit can change this job.
+  # commit, so an older commit has no guard, and a new one can change it.
   #
   # The job has no `if:`. A skipped job would skip the jobs that need it too, and
   # a rehearsal has to reach them.
@@ -57,15 +58,15 @@ jobs:
             exit 1
           fi
 
-          status=0
-          git merge-base --is-ancestor "$commit" refs/remotes/origin/main || status=$?
-          if [ "$status" -eq 0 ]; then
-            echo "$REF_NAME ($commit) is on main."
-          elif [ "$status" -ne 1 ]; then
-            echo "::error::git could not compare $commit with origin/main (exit code $status)."
+          # --first-parent leaves out the commits that a merge commit brought in.
+          history="$(git rev-list --first-parent refs/remotes/origin/main)" || {
+            echo "::error::git could not list the commits of origin/main."
             exit 1
+          }
+          if grep -qxF "$commit" <<< "$history"; then
+            echo "$REF_NAME ($commit) is on main."
           elif [ "$EVENT_NAME" = 'push' ]; then
-            echo "::error::$REF_NAME points at $commit, which is not on main. Nothing was published. Delete the tag, merge the change into main, and tag the commit on main."
+            echo "::error::$REF_NAME points at $commit, which is not on main. Nothing was published. Delete the tag, merge the change into main, and tag the commit that the merge created on main."
             exit 1
           else
             echo "::warning::$REF_NAME ($commit) is not on main. The rehearsal continues, but a version tag on this commit would be refused."

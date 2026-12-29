@@ -39,11 +39,12 @@ review and merge it as usual.
 full gate — including the native Release build — without publishing.
 
 You can also rehearse from another branch, for example the release pull request.
-The run then warns that its commit is not on `main`, and continues. Only a tag
-can publish, and a tag must be on `main`.
+The run then warns that its commit is not on `main`, and continues. The version
+in `package/package.json` must not be on npm yet, or the run fails after the
+native build. Only a tag can publish, and a tag must be on `main`.
 
-**4. Push the tag.** Tag the commit on `main`, not the last commit of the pull
-request: pull requests are squash-merged, so that commit never reaches `main`.
+**4. Push the tag.** Tag the commit that the merge created on `main`, not a
+commit of the pull request's branch.
 
 ```bash
 git checkout main && git pull
@@ -77,9 +78,12 @@ git push --delete origin v1.1.0
 git tag -d v1.1.0
 ```
 
-This check stops mistakes, not an attacker. GitHub runs the workflow file of the
-tagged commit, so a person who can push a tag can also push a commit without the
-check.
+GitHub runs the workflow file of the tagged commit, which has two effects:
+
+- The check exists only in commits made after it was added. A tag on an older
+  commit, or on a branch without the check, is not stopped.
+- The check stops mistakes, not an attacker. A person who can push a tag can also
+  push a commit without the check.
 
 ## Versioning
 
@@ -104,9 +108,8 @@ Release is marked as a pre-release. release-it derives both from the version
 itself.
 
 The steps are the same as for a normal release: the version goes through a pull
-request, and the tag must be on `main`. A pre-release tag on another branch does
-not publish. To try a branch without publishing, [rehearse](#cutting-a-release)
-from it.
+request, and the tag must be on `main`. To try a branch without publishing, give
+it a version that is not on npm yet and [rehearse](#cutting-a-release) from it.
 
 Consumers opt in explicitly:
 
