@@ -252,11 +252,11 @@ const renderCluster = (cluster: RenderClusterProps) => {
 </MapView>
 ```
 
-Return `null` to hide a cluster. Its markers stay hidden too, until the cluster
-splits or [spiderfies](#markers-at-the-same-location). Return one React element
-for every other cluster. `MapView` does not draw an array, a string or a number,
-such as the `0` from `count && <Marker … />`. Development builds warn once when
-that happens.
+Return `null` to hide a cluster (1.3.0+; 1.2.0 throws). Its markers stay hidden
+too, until the cluster splits or [spiderfies](#markers-at-the-same-location).
+Return one React element for every other cluster. `MapView` does not draw an
+array, a string or a number, such as the `0` from `count && <Marker … />`.
+Development builds warn once when that happens (1.3.0+).
 
 Cluster features include `properties.point_count`,
 `properties.point_count_abbreviated`, and
@@ -272,9 +272,9 @@ cluster again.
 ### Use the markers in a cluster
 
 `getLeaves(limit = 10, offset = 0)` (1.3.0+) returns the markers of the cluster
-you draw. The props of each marker, except `coordinate` and `children`, are on
-its `properties`. In this example, a cluster is green when a shop in it is open,
-and gray when all of them are closed:
+you draw. The props of each marker are on its `properties` (see
+[Names you cannot use](#names-you-cannot-use)). In this example, a cluster is
+green when a shop in it is open, and gray when all of them are closed:
 
 ```tsx
 import { useEffect, useRef } from 'react'
@@ -346,7 +346,9 @@ export function ShopMap({ shops }: { shops: Shop[] }) {
 ```
 
 - **Limit.** You get at most 10 markers unless you pass a `limit`. `Infinity`
-  or `0` returns all of them. The order is not fixed.
+  or `0` returns all of them. With `minPoints` 2, the default, the first one is
+  the marker that comes first among the children. The order of the others is not
+  fixed.
 - **Cost.** `MapView` reads no markers until you call `getLeaves`. A call runs on
   the JS thread, and its time grows with the number of markers it returns. With
   `Infinity`, every marker in every cluster on the map is read each time the
@@ -361,16 +363,28 @@ export function ShopMap({ shops }: { shops: Shop[] }) {
   after you add, move or remove markers, the map still shows the previous
   clusters, and `getLeaves` returns the previous markers.
 - **Empty list.** `getLeaves` never throws. It returns `[]` when the index of the
-  cluster no longer exists. This can happen while rendering: a screen that was
-  hidden with `<Activity>` builds its index again when it shows. Draw a neutral
-  bubble for an empty list, as in the example. The clusters are drawn again when
-  the index has loaded.
+  cluster no longer exists. A screen that was hidden with `<Activity>` builds its
+  index again when it shows. Until the index has loaded, `MapView` keeps the
+  clusters it drew before and does not call `renderCluster` for them again. But a
+  bubble that renders again because of its own state gets `[]` in that time, so
+  draw a neutral bubble for an empty list, as in the example.
 - **Later calls.** Call `getLeaves` while rendering, or from a handler of the
   bubble. Do not store it: after the index is replaced, the stored function
-  returns `[]`.
+  returns `[]`. If you call it in an effect, put `getLeaves` in the dependencies.
+  It is a new function each time the cluster is drawn, but the id of the cluster
+  can stay the same when its markers change.
 
 Do not read `superClusterRef` in `renderCluster`. It is set after the render, so
 it is `null` or belongs to the previous markers.
+
+#### Names you cannot use
+
+`properties` has every prop of the marker except `coordinate`, `children` and
+`cluster`. It also has `index`, the place of the marker among the children, and
+`point_count`, which is `0`. If your marker has a prop with one of these names,
+you get the value from `MapView`, not yours. Props named `cluster_id`,
+`point_count_abbreviated` and `getExpansionRegion` are left out. Use other names
+for your own data.
 
 ## Accessibility
 
