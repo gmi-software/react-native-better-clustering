@@ -102,7 +102,8 @@ npx expo install expo-build-properties
 The command adds a plain `"expo-build-properties"` entry to `plugins` in
 `app.json`. Replace it with the one below; with a dynamic `app.config.js`, add
 it yourself. If your app already configures the plugin, add `extraProguardRules`
-to its `android` options instead.
+to its `android` options instead. If it already sets `extraProguardRules`, keep
+those rules and append the two below to the same string, separated by `\n`.
 
 ```json
 [
