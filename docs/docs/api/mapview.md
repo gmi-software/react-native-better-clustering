@@ -274,11 +274,12 @@ role to its `Marker`. The label is `Cluster of N markers`, or what
 </MapView>
 ```
 
-The count in a default bubble grows with the system text size, up to 1.3 times,
-and shrinks when it would not fit the bubble.
+The count in a default bubble grows with the system text size, up to 1.3 times.
+Long counts such as `6.8k` or `889k` grow less or not at all, because the bubble
+keeps its size. With a wide `clusterFontFamily`, a long count can end in "…".
 
-Screen readers do not announce the label yet. `react-native-maps` (up to 1.29) does
-not pass a `Marker`'s `accessibilityLabel` or `accessibilityRole` to the
+Screen readers do not announce the label yet. `react-native-maps` (up to 1.29)
+does not pass a `Marker`'s `accessibilityLabel` or `accessibilityRole` to the
 native map annotation: on iOS with Apple Maps, VoiceOver reads a cluster
 bubble as "Map pin", and on Android the label does not reach the Google Maps
 marker. A `renderCluster` marker has the same limit. The bubbles announce

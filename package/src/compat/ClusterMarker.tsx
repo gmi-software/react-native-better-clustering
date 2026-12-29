@@ -15,11 +15,26 @@ const BUBBLE_BORDER_WIDTH = 2.5
 const HALO_SCALE = 1.18
 const SHADOW_PADDING = 6
 
+/** How far the system text size may enlarge the count; the bubble stays as is. */
+const MAX_TEXT_SCALE = 1.3
+
 /**
- * How far the system text size may enlarge the count. The bubble does not grow
- * with it, so a larger count would not fit: it wrapped, and `6.8k` read `6.8`.
+ * The labels too wide for {@linkcode MAX_TEXT_SCALE}, with every digit written
+ * as 0. Each scale is the largest one, in steps of 0.05, that keeps the label
+ * inside the coloured circle in San Francisco's heaviest weight, so Bold Text
+ * fits too. Roboto is narrower. `adjustsFontSizeToFit` is no substitute: Android
+ * fits a text once, and may do so to the frame of the bubble's old count.
  */
-const MAX_FONT_SIZE_MULTIPLIER = 1.3
+const WIDE_LABELS: Partial<
+  Record<string, { maxScale: number; fontSize?: number }>
+> = {
+  '0.0k': { maxScale: 1.15 },
+  '000k': { maxScale: 1 },
+  '0.0M': { maxScale: 1.05 },
+  '00M': { maxScale: 1.2 },
+  '000M': { maxScale: 1, fontSize: 17 },
+  '0000M': { maxScale: 1, fontSize: 14 },
+}
 
 /**
  * How long a fade-in or glide waits before it starts. Mounting a zoom step's
@@ -283,11 +298,13 @@ function ClusterMarker({
   glideDuration = fadeInDuration,
 }: ClusterMarkerProps) {
   const points = feature.properties.point_count
-  const { width, height, fontSize, size, haloSize } =
+  const { width, height, size, haloSize, ...metrics } =
     clusterBubbleMetrics(points)
   const innerSize = size - BUBBLE_BORDER_WIDTH * 2
   const [longitude, latitude] = feature.geometry.coordinates
   const label = formatClusterCount(points)
+  const { maxScale = MAX_TEXT_SCALE, fontSize = metrics.fontSize } =
+    WIDE_LABELS[label.replace(/\d/g, '0')] ?? {}
 
   // The bubble keeps its native marker while its cluster splits, merges or
   // changes colour, but with `tracksViewChanges` off Google Maps keeps showing
@@ -347,8 +364,7 @@ function ClusterMarker({
         >
           <Text
             numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
+            maxFontSizeMultiplier={maxScale}
             style={[
               styles.text,
               {

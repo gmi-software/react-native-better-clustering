@@ -347,18 +347,19 @@ describe('ClusterMarker redraw', () => {
 })
 
 describe('ClusterMarker count', () => {
+  const withCount = (count: number): ClusterFeature => ({
+    ...CLUSTER,
+    properties: { ...CLUSTER.properties, point_count: count },
+  })
+  const lastText = () => {
+    const { children, style, ...props } = textProps.at(-1) ?? {}
+    const { fontSize } = Object.assign({}, ...(style as object[]))
+    return { label: children, fontSize, ...props }
+  }
+
   beforeEach(() => {
     textProps.length = 0
-  })
-
-  it('keeps the count on one line inside the bubble at large text sizes', () => {
-    render(<ClusterMarker {...baseProps()} />)
-
-    expect(textProps.at(-1)).toMatchObject({
-      numberOfLines: 1,
-      adjustsFontSizeToFit: true,
-      maxFontSizeMultiplier: 1.3,
-    })
+    redraw.mockClear()
   })
 
   it.each([
@@ -375,17 +376,79 @@ describe('ClusterMarker count', () => {
     [12_345_678, '12M'],
   ])('shows %i markers as %s', (count, label) => {
     const { queryByText } = render(
-      <ClusterMarker
-        {...baseProps({
-          feature: {
-            ...CLUSTER,
-            properties: { ...CLUSTER.properties, point_count: count },
-          },
-        })}
-      />
+      <ClusterMarker {...baseProps({ feature: withCount(count) })} />
     )
 
     expect(queryByText(label)).not.toBeNull()
+  })
+
+  // `fits` is the largest font size at which every label of that shape stays
+  // inside the bubble, measured on iOS in the heaviest system font. Bold Text
+  // cannot go past it, and Roboto is narrower.
+  it.each([
+    [5, '5', 1.3, 30],
+    [88, '88', 1.3, 30],
+    [100, '100', 1.3, 24.6],
+    [128, '128', 1.3, 24.6],
+    [888, '888', 1.3, 24.6],
+    [8_000, '8k', 1.3, 30],
+    [6_800, '6.8k', 1.15, 21],
+    [88_000, '88k', 1.3, 23.9],
+    [888_888, '889k', 1, 18.3],
+    [1_000_000, '1M', 1.3, 30],
+    [8_888_888, '8.9M', 1.05, 19.6],
+    [88_000_000, '88M', 1.2, 22.4],
+    [888_888_888, '889M', 1, 17.4],
+    [4_294_967_295, '4295M', 1, 14],
+  ])(
+    'enlarges %i as far as "%s" fits the bubble',
+    (count, label, scale, fits) => {
+      render(<ClusterMarker {...baseProps({ feature: withCount(count) })} />)
+
+      const text = lastText()
+      expect(text).toMatchObject({
+        label,
+        numberOfLines: 1,
+        maxFontSizeMultiplier: scale,
+      })
+      // Android fits the text once, and may use the frame of the old count.
+      expect(text).not.toHaveProperty('adjustsFontSizeToFit')
+      expect(text.fontSize * scale).toBeLessThanOrEqual(fits)
+      if (scale < 1.3) {
+        expect(text.fontSize * (scale + 0.05)).toBeGreaterThan(fits)
+      }
+    }
+  )
+
+  it.each([
+    ['a plain', 0],
+    ['a fading', 250],
+  ])('updates the count of %s mounted bubble', (_, fadeInDuration) => {
+    const props = baseProps({ fadeInDuration })
+    const { getByText, rerender } = render(
+      <ClusterMarker {...props} feature={withCount(5)} />
+    )
+    const text = getByText('5')
+    const small = lastText()
+    expect(small).toMatchObject({ label: '5', fontSize: 14 })
+
+    rerender(<ClusterMarker {...props} feature={withCount(100)} />)
+    expect(getByText('100')).toBe(text)
+    expect(lastText()).toEqual({ ...small, label: '100', fontSize: 18 })
+    expect(redraw).toHaveBeenCalledTimes(1)
+
+    rerender(<ClusterMarker {...props} feature={withCount(6_800)} />)
+    expect(getByText('6.8k')).toBe(text)
+    expect(lastText()).toMatchObject({
+      label: '6.8k',
+      maxFontSizeMultiplier: 1.15,
+    })
+    expect(redraw).toHaveBeenCalledTimes(2)
+
+    rerender(<ClusterMarker {...props} feature={withCount(5)} />)
+    expect(getByText('5')).toBe(text)
+    expect(lastText()).toEqual(small)
+    expect(redraw).toHaveBeenCalledTimes(3)
   })
 })
 
