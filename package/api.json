@@ -71,6 +71,19 @@
   "augmentations": {
     "react-native-maps": "{ interface MapMarker { readonly props: Readonly<MapMarkerProps & { cluster?: boolean; }>; } }"
   },
+  "imports": {
+    "Details": "Details from react-native-maps",
+    "EdgePadding": "EdgePadding from react-native-maps",
+    "HybridObject": "HybridObject from react-native-nitro-modules",
+    "LayoutAnimationConfig": "LayoutAnimationConfig from react-native",
+    "MapMarkerProps": "MapMarkerProps from react-native-maps",
+    "MapView": "default from react-native-maps",
+    "MapViewProps": "MapViewProps from react-native-maps",
+    "MutableRefObject": "MutableRefObject from react",
+    "React": "default from react",
+    "ReactElement": "ReactElement from react",
+    "Region": "Region from react-native-maps"
+  },
   "declarations": {
     "AnyProps": "type AnyProps = Record<string, unknown>",
     "BBox": "type BBox = [ number, number, number, number ]",
@@ -148,7 +161,7 @@
       "onRegionChangeComplete": "onRegionChangeComplete?: (region: Region, details: Details, markers: GeoJSONFeature[]) => void",
       "preserveClusterPressBehavior": "preserveClusterPressBehavior?: boolean",
       "radius": "radius?: number",
-      "renderCluster": "renderCluster?: (cluster: RenderClusterProps) => React.ReactElement",
+      "renderCluster": "renderCluster?: (cluster: RenderClusterProps) => React.ReactElement | null",
       "selectedClusterColor": "selectedClusterColor?: string",
       "selectedClusterId": "selectedClusterId?: string | number",
       "spiderLineColor": "spiderLineColor?: string",

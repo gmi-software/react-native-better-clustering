@@ -72,21 +72,70 @@ function isTypeOnly(symbol) {
   return false
 }
 
+// The node without members and statements marked `@internal`.
+function withoutHidden(root) {
+  const { transformed } = ts.transform(root, [
+    (context) => () => {
+      const visit = (node) =>
+        node !== root &&
+        (ts.isTypeElement(node) || ts.isStatement(node)) &&
+        isHidden(node)
+          ? undefined
+          : ts.visitEachChild(node, visit, context)
+      return visit(root)
+    },
+  ])
+  return transformed[0]
+}
+
 const queue = []
+const imports = {}
+
+// Records where a name comes from when the code alone does not tell: another
+// package, or one of this package's types under another name.
+function recordImport(symbol) {
+  const node = symbol.declarations?.find(
+    (declaration) =>
+      ts.isImportSpecifier(declaration) ||
+      ts.isImportClause(declaration) ||
+      ts.isNamespaceImport(declaration)
+  )
+  if (node == null) return
+  const from = ts.findAncestor(node, ts.isImportDeclaration).moduleSpecifier
+    .text
+  const target = resolve(symbol)
+  const isPackage = !from.startsWith('.')
+  if (!isPackage && target.name === symbol.name) return
+  const imported = ts.isImportSpecifier(node)
+    ? (node.propertyName ?? node.name).text
+    : ts.isImportClause(node)
+      ? 'default'
+      : '*'
+  const source = isPackage ? `${imported} from ${from}` : target.name
+  imports[symbol.name] = [
+    ...new Set([...(imports[symbol.name]?.split(', ') ?? []), source]),
+  ]
+    .sort()
+    .join(', ')
+}
 
 // The code of a node on one line, without comments or traces of formatting. Queues the package's own
 // types it names.
-function print(node) {
+function print(original) {
+  const node = withoutHidden(original)
   const visit = (child) => {
     if (ts.isIdentifier(child)) {
       const symbol = checker.getSymbolAtLocation(child)
-      if (symbol != null) enqueue(resolve(symbol))
+      if (symbol != null) {
+        recordImport(symbol)
+        enqueue(resolve(symbol))
+      }
     }
     ts.forEachChild(child, visit)
   }
   visit(node)
   return printer
-    .printNode(ts.EmitHint.Unspecified, node, node.getSourceFile())
+    .printNode(ts.EmitHint.Unspecified, node, original.getSourceFile())
     .replace(/\s+/g, ' ')
     .replace(/,(?= ?[)\]}>])/g, '')
     .replace(/"([^"']*)"/g, "'$1'")
@@ -184,6 +233,7 @@ function readApi() {
   return {
     exports: exportsBySubpath,
     augmentations: sorted(augmentations),
+    imports: sorted(imports),
     declarations: sorted(declarations),
   }
 }
