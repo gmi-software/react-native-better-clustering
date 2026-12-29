@@ -3,6 +3,8 @@ import { expect } from 'e2e'
 import type { Hud } from '../support/hud.ts'
 import { needsLiveMap, test } from '../support/test.ts'
 
+const VEHICLES = 20
+
 test.beforeEach(async ({ hud, openScenario, screen }) => {
   await openScenario('live-fleet')
   await expect(screen.getByTestId('fleet-index')).toHaveText('Index: current', {
@@ -47,6 +49,8 @@ async function uncluster(hud: Hud, screen: Screen) {
   await expect(screen.getByTestId('fleet-index')).toHaveText(
     'Index: vehicles not indexed'
   )
+  // Now each vehicle is a marker of its own.
+  await hud.expect('hud-markers-mounted').toBeGreaterThanOrEqual(VEHICLES)
 }
 
 /** Moves the vehicles at least 20 times, counted from zero, and stops them. */
@@ -69,7 +73,7 @@ test('vehicles with cluster={false} move without a build', async ({
 }) => {
   await uncluster(hud, screen)
   await drive(hud, screen)
-  await hud.expectToStay({ 'hud-engine-builds': 0, 'fleet-static-mounts': 0 })
+  await hud.expectToStay({ 'hud-engine-builds': 0 })
 })
 
 test('they leave the static markers on the map mounted', async ({

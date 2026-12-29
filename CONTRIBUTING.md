@@ -90,7 +90,7 @@ Xcode bundles on every build, so iOS needs no such step.
 
 ### End-to-end tests
 
-The tests in `example/e2e/` open the scenarios on a simulator or an emulator and check the numbers of the dev HUD and the status text of each scenario, not what the map draws. They are TypeScript and run with [e2e](https://e2e.com), which `bun install` brings. They use none of its AI features, so there is no account and no key for a model.
+The tests in `example/e2e/` open the scenarios on a simulator or an emulator and check the numbers of the dev HUD and the status text of each scenario, not what the map draws. The exceptions are the bubbles of Basic and Custom renderCluster: iOS shows them to the tests, Android draws them into bitmaps. They are TypeScript and run with [e2e](https://e2e.com), which `bun install` brings. They use none of its AI features, so there is no account and no key for a model. The runner sends anonymous usage data to its maker by default; `E2E_TELEMETRY_DISABLED=1` turns that off.
 
 You need:
 
@@ -109,7 +109,7 @@ Then, from the repository root or from `example/`:
 | Command | What it runs |
 | --- | --- |
 | `bun run e2e:ios`, `bun run e2e:android` | Every test on one platform |
-| `bun run e2e:smoke --target ios` | Three files that need no moving map: Basic, Parent state and Live data |
+| `bun run e2e:smoke --target ios` | The tests tagged `smoke`, which need no moving map: Basic, Parent state and Live data |
 | `bun run e2e:full` | Every test on both platforms at the same time |
 | `bun run e2e` | Every test on one platform after the other |
 | `bun run e2e:ios tests/basic.e2e.ts` | One file |

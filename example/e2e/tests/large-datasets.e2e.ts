@@ -15,6 +15,7 @@ for (const { id, count, timeout } of [
       // A number once the first markers are there, `loading…` before.
       expect(await hud.read('first-markers')).toBeGreaterThan(0)
       await hud.expect('hud-engine-builds').toBe(1)
+      await hud.expectToStay({ 'hud-engine-builds': 1 })
     }
   )
 }

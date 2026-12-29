@@ -8,6 +8,7 @@ test('markers on both sides of ±180° are all found', async ({
   await openScenario('antimeridian')
   await hud.expect('hud-engine-builds', { timeout: 30_000 }).toBe(1)
   await hud.expect('visible-points').toBe(40)
+  await hud.expectToStay({ 'hud-engine-builds': 1 })
 })
 
 test('they are found again after the map moved away and back', async ({

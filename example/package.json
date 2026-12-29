@@ -12,7 +12,7 @@
     "e2e": "cd e2e && e2e run",
     "e2e:ios": "bun run e2e --target ios",
     "e2e:android": "bun run e2e --target android",
-    "e2e:smoke": "bun run e2e tests/basic.e2e.ts tests/parent-state.e2e.ts tests/live-data.e2e.ts",
+    "e2e:smoke": "bun run e2e --tag smoke",
     "e2e:full": "bun run e2e --target ios,android --workers 2",
     "e2e:typecheck": "tsc --noEmit -p e2e"
   },

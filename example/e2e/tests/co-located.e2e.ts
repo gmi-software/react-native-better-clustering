@@ -82,5 +82,8 @@ test('12 markers close together split by zooming', async ({ hud, screen }) => {
   await hud.expect('visible-points').toBe(12)
   await pressBubble(screen, 12)
   await hud.expect('hud-markers-mounted').toBeGreaterThanOrEqual(6)
-  expect(await hud.read('hud-markers-mounted')).toBeLessThanOrEqual(12)
+  // A spider would add all 12 markers and keep the bubble. After a zoom each
+  // marker stands alone or in a bubble, so together they are never more than 12.
+  const markers = await hud.settled('hud-markers-mounted')
+  expect(markers + (await hud.read('hud-clusters'))).toBeLessThanOrEqual(12)
 })
