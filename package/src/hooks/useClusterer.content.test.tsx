@@ -624,21 +624,26 @@ describe('useClusterer hidden by Activity', () => {
     }
   }
 
-  // Hidden renders run without effects, so nothing an effect wrote is current.
+  const MORE = [...B, point('g', -122.43, 37.79, 'B')]
+
+  // Hidden renders run without effects, so nothing an effect wrote is current:
+  // a ref written in one would still hold A when the same array comes back.
   it.each([
-    ['as many points', B],
-    ['fewer points', B.slice(0, 1)],
-    ['more points', [...B, point('g', -122.43, 37.79, 'B')]],
-  ])('shows A again after A, hidden, B with %s, A', async (_name, other) => {
+    ['as many points', 'the same A', B, A],
+    ['fewer points', 'the same A', B.slice(0, 1), A],
+    ['more points', 'the same A', MORE, A],
+    ['as many points', 'a new A', B, points('A again')],
+    ['fewer points', 'a new A', B.slice(0, 1), points('A again')],
+    ['more points', 'a new A', MORE, points('A again')],
+  ])('shows A after A, hidden, B with %s, %s', async (_b, _a, other, lastA) => {
     const { tree, latest } = createScreen()
     const { rerender } = render(tree('visible', A))
     await flush()
-    const newestA = points('A again')
     for (const [mode, data] of [
       ['hidden', A],
       ['hidden', other],
-      ['hidden', newestA],
-      ['visible', newestA],
+      ['hidden', lastA],
+      ['visible', lastA],
     ] as const) {
       rerender(tree(mode, data))
       await flush()
@@ -647,9 +652,9 @@ describe('useClusterer hidden by Activity', () => {
     expect(renderError).toBeNull()
     const [clusters, supercluster] = latest()
     expect(clusters).toHaveLength(2)
-    expect(clusters).toContain(newestA[2]!)
+    expect(clusters).toContain(lastA[2]!)
     const { cluster_id } = clusters.find(isClusterFeature)!.properties
-    expect(supercluster.getLeaves(cluster_id)).toEqual(newestA.slice(0, 2))
+    expect(supercluster.getLeaves(cluster_id)).toEqual(lastA.slice(0, 2))
   })
 
   it('serves the newest properties received while hidden', async () => {
