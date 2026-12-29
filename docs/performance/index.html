@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Performance model | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Performance model | React Native Better Clustering"><meta data-rh="true" name="description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><meta data-rh="true" property="og:description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Performance model","item":"https://gmi-software.github.io/react-native-better-clustering/docs/performance"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.5d98aaef.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.079aea08.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.2c923762.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.cdf438bb.js" defer="defer"></script>
 </head>
 <body>
@@ -42,19 +42,21 @@ measures the whole pipeline instead: the example app in a Release build on
 Hermes, rendering included, running this library and react-native-map-clustering
 4.0.0 through the same script. Its
 <a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/ios-simulator-2026-10-14/README.md" target="_blank" rel="noopener noreferrer" class="">first run</a>,
-on the iOS Simulator, reports the time to the first markers, JS freezes, memory,
-zoom and cluster presses for 10k, 50k and 100k markers. Since
+of the 1.1.0 release candidate on the iOS Simulator, reports the time to the
+first markers, JS freezes, memory, zoom and cluster presses for 10k, 50k and
+100k markers. Since
 29 October 2026, on the
 <a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/ios-simulator-2026-10-29/README.md" target="_blank" rel="noopener noreferrer" class="">iOS Simulator</a>
 and an
 <a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-emulator-2026-10-29/README.md" target="_blank" rel="noopener noreferrer" class="">Android emulator</a>,
 it also moves 20 vehicles over the markers 10 times a second, and reports how
 many updates reach the map, how late and how old the map is, and how long JS
-is blocked meanwhile. A simulator runs on the Mac&#x27;s CPU, faster than a phone:
-compare the libraries, not the absolute times. On
+is blocked meanwhile. A simulator runs on the Mac&#x27;s CPU: neither the times nor
+the ratios between the libraries carry over to a phone. On
 <a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-11-02/README.md" target="_blank" rel="noopener noreferrer" class="">a mid-range Android phone</a>
-(Snapdragon 720G), with 50k markers the map stays on average 0.44 s old,
-against 2.8 s with react-native-map-clustering.</p>
+(Realme 8 Pro, Snapdragon 720G), with 50k markers the map stays on average
+0.44 s old, against 2.8 s with react-native-map-clustering. The runs since
+29 October used builds between 1.1.0 and 1.2.0.</p>
 <h3 class="anchor anchorTargetStickyNavbar_QDus" id="the-hook-benchmark">The hook benchmark<a href="#the-hook-benchmark" class="hash-link" aria-label="Direct link to The hook benchmark" title="Direct link to The hook benchmark" translate="no">​</a></h3>
 <p>The <a href="https://github.com/gmi-software/react-native-better-clustering/tree/main/example/bench#the-hook-benchmark" target="_blank" rel="noopener noreferrer" class="">hook benchmark</a>
 runs <code>useClusterer</code>, react-native-clusterer 5.0.2&#x27;s <code>useClusterer</code> and
@@ -62,7 +64,8 @@ use-supercluster 1.2.0 (on supercluster 8.0.1) in the same Release build, with
 the same points and options and no map: what clustering costs the JS thread,
 not rendering. Its
 <a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/ios-simulator-2026-10-30/README.md" target="_blank" rel="noopener noreferrer" class="">first run</a>,
-on the iOS Simulator, medians of 3:</p>
+on the iOS Simulator (iPhone 17 Pro, Apple M5 Pro), with this library between
+1.1.0 and 1.2.0, medians of 3:</p>
 <table><thead><tr><th>Points</th><th>Library</th><th>Index build, on the JS thread</th><th>Index build, until it answers queries</th><th>Each re-render, same props</th><th>Each pan</th><th>Each data change, until the new index</th></tr></thead><tbody><tr><td>10,000</td><td>react-native-clusterer 5.0.2</td><td>19 ms</td><td>19 ms</td><td>21 ms</td><td>43 ms</td><td>63 ms</td></tr><tr><td></td><td>use-supercluster 1.2.0</td><td>229 ms</td><td>229 ms</td><td>0.7 ms</td><td>223 ms</td><td>226 ms</td></tr><tr><td></td><td><strong>This library</strong></td><td><strong>1.2 ms</strong></td><td><strong>9.5 ms</strong></td><td><strong>0.7 ms</strong></td><td><strong>0.7 ms</strong></td><td><strong>14 ms</strong></td></tr><tr><td>50,000</td><td>react-native-clusterer 5.0.2</td><td>104 ms</td><td>104 ms</td><td>111 ms</td><td>216 ms</td><td>321 ms</td></tr><tr><td></td><td>use-supercluster 1.2.0</td><td>1,126 ms</td><td>1,126 ms</td><td>0.7 ms</td><td>1,205 ms</td><td>1,202 ms</td></tr><tr><td></td><td><strong>This library</strong></td><td><strong>5 ms</strong></td><td><strong>50 ms</strong></td><td><strong>0.6 ms</strong></td><td><strong>0.8 ms</strong></td><td><strong>59 ms</strong></td></tr><tr><td>100,000</td><td>react-native-clusterer 5.0.2</td><td>234 ms</td><td>234 ms</td><td>238 ms</td><td>455 ms</td><td>674 ms</td></tr><tr><td></td><td>use-supercluster 1.2.0</td><td>2,340 ms</td><td>2,340 ms</td><td>0.7 ms</td><td>2,380 ms</td><td>2,338 ms</td></tr><tr><td></td><td><strong>This library</strong></td><td><strong>11 ms</strong></td><td><strong>125 ms</strong></td><td><strong>0.7 ms</strong></td><td><strong>0.7 ms</strong></td><td><strong>152 ms</strong></td></tr></tbody></table>
 <ul>
 <li class=""><strong>Building.</strong> react-native-clusterer reads the points and builds its index
