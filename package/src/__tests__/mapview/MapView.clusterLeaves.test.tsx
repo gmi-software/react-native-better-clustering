@@ -9,7 +9,16 @@ import {
   spyOn,
 } from 'bun:test'
 import { act, render } from '@testing-library/react'
-import React, { Activity, Profiler, StrictMode } from 'react'
+import React, {
+  Activity,
+  Profiler,
+  StrictMode,
+  Suspense,
+  startTransition,
+  use,
+  useEffect,
+  useState,
+} from 'react'
 
 import {
   Marker,
@@ -374,6 +383,102 @@ describe('renderCluster getLeaves', () => {
         )
       )
       expect(clusterLabels(container)).toEqual(['5'])
+    })
+
+    it.each([
+      ['another marker', 'next'],
+      ['nothing', null],
+    ])('ignores %s from a render that React did not commit', async (_, id) => {
+      const never = new Promise<never>(() => {})
+      const Never = () => use(never)
+      const drawn: Array<string | null> = []
+      let startNext = () => {}
+      function App({ mode }: { mode: 'visible' | 'hidden' }) {
+        const [next, setNext] = useState(false)
+        useEffect(() => {
+          startNext = () => startTransition(() => setNext(true))
+        }, [])
+        const shown = next ? id : 'now'
+        return (
+          <>
+            <Activity mode={mode}>
+              <Screen
+                points={GROUP}
+                status="open"
+                renderCluster={() => {
+                  drawn.push(shown)
+                  return shown == null ? null : (
+                    <Marker testID={shown} coordinate={CENTER} />
+                  )
+                }}
+              />
+            </Activity>
+            <Suspense>{next && <Never />}</Suspense>
+          </>
+        )
+      }
+      const { container, rerender } = render(<App mode="visible" />)
+      await flush()
+      await act(async () => startNext())
+      // The transition drew its cluster, but it waits for `Never`.
+      expect(drawn).toEqual(['now', id])
+      expect(renderedMarkerIds(container)).toEqual(['now'])
+
+      // Awaited, because React tries the transition again and it suspends.
+      await act(async () => rerender(<App mode="hidden" />))
+      await flush()
+      fakeClusterEngineBuilds.hold = true
+      await act(async () => rerender(<App mode="visible" />))
+      await flush()
+      expect(fakeClusterEngineBuilds.held).toHaveLength(1)
+      expect(renderedMarkerIds(container)).toEqual(['now'])
+
+      await landHeldBuild()
+      expect(renderedMarkerIds(container)).toEqual(['now'])
+    })
+
+    it('does not go back to a renderCluster from before the last one', async () => {
+      const named = (id: string) => () => (
+        <Marker testID={id} coordinate={CENTER} />
+      )
+      const tree = (
+        mode: 'visible' | 'hidden',
+        renderCluster: MapViewProps['renderCluster']
+      ) => (
+        <Activity mode={mode}>
+          <Screen points={GROUP} status="open" renderCluster={renderCluster} />
+        </Activity>
+      )
+      const { container, rerender } = render(tree('visible', named('a')))
+      await flush()
+      rerender(tree('visible', undefined))
+      await flush()
+      rerender(tree('hidden', undefined))
+      await flush()
+      fakeClusterEngineBuilds.hold = true
+      rerender(tree('visible', named('b')))
+      await flush()
+      expect(renderedMarkerIds(container)).toEqual(['b'])
+      // Drawn without its markers, so there is nothing to keep.
+      rerender(tree('visible', named('c')))
+      await flush()
+      expect(renderedMarkerIds(container)).toEqual(['c'])
+
+      await landHeldBuild()
+      expect(renderedMarkerIds(container)).toEqual(['c'])
+    })
+
+    it('keeps the clusters over more than one render', async () => {
+      const screen = (step: string) => (
+        <Screen points={GROUP} status="open" clusterColor={step} />
+      )
+      const { container, rerender } = await hideAndShow(screen)
+      for (const step of ['again', 'and again']) {
+        rerender(<Activity mode="visible">{screen(step)}</Activity>)
+        await flush()
+        expect(reads.at(-1)).toBe('5/5 open')
+        expect(renderedMarkerIds(container)).toEqual(['custom'])
+      }
     })
   })
 

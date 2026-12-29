@@ -184,7 +184,8 @@ export type RenderClusterProps = ClusterFeature & {
    * never throws, and returns `[]` once the index the cluster came from is
    * gone: after the index of newer markers replaced it, after the map
    * unmounts, and in a hidden screen that shows again, until its new index has
-   * loaded. `MapView` keeps the clusters it drew until then.
+   * loaded. `MapView` keeps the clusters it drew until then, unless the map
+   * moves.
    */
   getLeaves: (limit?: number, offset?: number) => PointFeature[]
 }
@@ -398,6 +399,9 @@ interface ClusterBubbleData {
   accessibilityLabel: string
   tracksViewChanges: boolean
 }
+
+/** What `renderCluster` drew for each cluster, `null` when it drew nothing. */
+type DrawnClusters = Map<ClusterFeature, React.ReactElement | null>
 
 function toMapRegion(region?: Region): MapRegion {
   if (!region) {
@@ -933,18 +937,17 @@ const CompatMapView = forwardRef(function CompatMapView(
     nearClustersRef.current = nearClusters
   })
 
-  // What `renderCluster` last drew for each cluster, `null` when nothing. Weak,
-  // so it lets go of a cluster as soon as the map does.
-  const [drawnClusters] = useState(
-    () => new WeakMap<ClusterFeature, React.ReactElement | null>()
-  )
+  // What `renderCluster` drew for each cluster in the last commit, `null` when
+  // nothing. Set in an effect: React may drop a render it did not commit.
+  const drawnClustersRef = useRef<DrawnClusters>(new Map())
 
   // Split rendering: everything except the default cluster bubbles is rendered
   // immediately, while the default bubbles go through `useFadePresence` so a
   // removed bubble lingers and cross-fades out as its replacements fade in.
-  const { immediateMarkers, clusterBubbleItems, undrawn } = useMemo(() => {
+  const markers = useMemo(() => {
     const immediate: ReactNode[] = []
     const bubbles: Array<{ key: string; data: ClusterBubbleData }> = []
+    const drawnClusters: DrawnClusters = new Map()
     // What `renderCluster` returned that is not drawn, and not hidden on purpose.
     let undrawnCluster: unknown
 
@@ -952,7 +955,8 @@ const CompatMapView = forwardRef(function CompatMapView(
       return {
         immediateMarkers: propsChildren.filter(isMarker),
         clusterBubbleItems: bubbles,
-        undrawn: undrawnCluster,
+        drawnClusters,
+        undrawnCluster,
       }
     }
 
@@ -1032,8 +1036,11 @@ const CompatMapView = forwardRef(function CompatMapView(
         continue
       }
 
-      const drawn = keepDrawn ? drawnClusters.get(cluster) : undefined
+      const drawn = keepDrawn
+        ? drawnClustersRef.current.get(cluster)
+        : undefined
       if (drawn !== undefined) {
+        drawnClusters.set(cluster, drawn)
         if (drawn != null) {
           immediate.push(drawn)
         }
@@ -1060,15 +1067,17 @@ const CompatMapView = forwardRef(function CompatMapView(
             leavesOf(clusterId, limit, offset),
         })
         // Checked at runtime too: `cluster.id === hidden && …` returns `false`.
-        if (React.isValidElement(element)) {
-          const keyed = React.cloneElement(element, { key: clusterKey })
-          drawnClusters.set(cluster, keyed)
+        const keyed = React.isValidElement(element)
+          ? React.cloneElement(element, { key: clusterKey })
+          : null
+        if (keyed != null) {
           immediate.push(keyed)
-        } else {
-          drawnClusters.set(cluster, null)
-          if (element != null && element !== false) {
-            undrawnCluster = element
-          }
+        } else if (element != null && element !== false) {
+          undrawnCluster = element
+        }
+        // Drawn without its markers, it is not worth keeping.
+        if (!keepDrawn) {
+          drawnClusters.set(cluster, keyed)
         }
         continue
       }
@@ -1091,7 +1100,8 @@ const CompatMapView = forwardRef(function CompatMapView(
     return {
       immediateMarkers: sortByKey(immediate, elementKey),
       clusterBubbleItems: bubbles,
-      undrawn: undrawnCluster,
+      drawnClusters,
+      undrawnCluster,
     }
   }, [
     clusteringEnabled,
@@ -1107,7 +1117,6 @@ const CompatMapView = forwardRef(function CompatMapView(
     selectedClusterId,
     selectedClusterColor,
     renderCluster,
-    drawnClusters,
     tracksViewChanges,
     supercluster,
     spiderLeaves,
@@ -1115,9 +1124,20 @@ const CompatMapView = forwardRef(function CompatMapView(
     spiderLineColor,
   ])
 
+  const {
+    immediateMarkers,
+    clusterBubbleItems,
+    drawnClusters,
+    undrawnCluster,
+  } = markers
+
   useEffect(() => {
-    warnUndrawnCluster(undrawn)
-  }, [undrawn])
+    drawnClustersRef.current = drawnClusters
+  }, [drawnClusters])
+
+  useEffect(() => {
+    warnUndrawnCluster(undrawnCluster)
+  }, [undrawnCluster])
 
   // Sorted after `useFadePresence`, which lists exiting bubbles last: an
   // exiting bubble keeps its place too, so it fades out instead of blinking.
