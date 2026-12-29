@@ -31,6 +31,7 @@ import {
   type HookLibrary,
   type HookLibraryId,
 } from './hookLibraries'
+import { sendResult, takeHostedRun } from './hostedRun'
 import { sleep, waitUntil } from './wait'
 
 const COUNTS = [10_000, 50_000, 100_000]
@@ -150,11 +151,15 @@ interface Mounted {
  * 4. panning: change the region 10 times at zoom 8
  * 5. updating: move one point 5 times, each a new `data` array
  *
- * Results are JSON in `bench-result`; `example/bench/` runs it over Maestro.
+ * Results are JSON in `bench-result`. `example/bench/run.mjs` starts it and
+ * collects them (see `HostedRun`); by hand, pick a library and tap Start.
  */
 export function HookBenchmarkScreen() {
-  const [libraryId, setLibraryId] = useState<HookLibraryId>('rnbc')
-  const [count, setCount] = useState(COUNTS[1])
+  const [hosted] = useState(() => takeHostedRun('hook-flow.yaml'))
+  const [libraryId, setLibraryId] = useState(
+    (hosted?.lib ?? 'rnbc') as HookLibraryId
+  )
+  const [count, setCount] = useState(hosted?.count ?? COUNTS[1])
   const [phase, setPhase] = useState<Phase>('setup')
   const [mounted, setMounted] = useState<Mounted | null>(null)
   const [result, setResult] = useState<string | null>(null)
@@ -321,7 +326,20 @@ export function HookBenchmarkScreen() {
       monitor.stop()
       setResult(JSON.stringify(results))
     }
+    if (hosted != null) {
+      await sendResult(hosted, results)
+    }
   }
+
+  useEffect(() => {
+    if (hosted == null) {
+      return
+    }
+    const timer = setTimeout(() => void run())
+    return () => clearTimeout(timer)
+    // Once, on the mount that took the run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   if (phase === 'setup') {
     return (

@@ -1,6 +1,6 @@
 # Device benchmark
 
-The example app's **Benchmark** scenario runs react-native-better-clustering and react-native-map-clustering 4.0.0 through the same script on a device, and `run.mjs` repeats it over Maestro and samples the app's memory from the host. It is the device layer of #20: unlike the core benchmark (`package/bench/`), it measures the whole pipeline in a Release build on Hermes, rendering included. It never gates CI.
+The example app's **Benchmark** scenario runs react-native-better-clustering and react-native-map-clustering 4.0.0 through the same script on a device, and `run.mjs` repeats it and samples the app's memory from the host. It is the device layer of #20: unlike the core benchmark (`package/bench/`), it measures the whole pipeline in a Release build on Hermes, rendering included. It never gates CI.
 
 | File | Role |
 | --- | --- |
@@ -8,10 +8,11 @@ The example app's **Benchmark** scenario runs react-native-better-clustering and
 | `../src/bench/BenchMarkers.tsx` | The marker and cluster bubble both libraries render, which count their mounts |
 | `../src/bench/frameMonitor.ts` | JS frame gaps, from `requestAnimationFrame` |
 | `../src/bench/libraries.ts` | The two libraries, behind the props their `MapView`s share |
-| `flow.yaml`, `mark.js`, `result.js` | One run in Maestro |
+| `../src/bench/hostedRun.ts` | The app's side of a run that `run.mjs` starts |
 | `run.mjs` | Runs every library, size and repetition, and writes one report |
+| `devices.mjs` | How `run.mjs` launches the app, talks to it and samples its memory, on iOS and Android |
 | `summarize.mjs` | Medians per library, version and size, as Markdown and JSON, for either benchmark |
-| `../src/bench/HookBenchmarkScreen.tsx`, `../src/bench/hookLibraries.ts`, `hook-flow.yaml` | The hook benchmark, below |
+| `../src/bench/HookBenchmarkScreen.tsx`, `../src/bench/hookLibraries.ts` | The hook benchmark, below |
 
 ## What one run does
 
@@ -23,6 +24,20 @@ Both libraries get the same props: `initialRegion` over Poland, `mapRef`, `onReg
 4. **zoom**: the camera jumps (`animateToRegion` with no animation) to Kraków at zoom 8, 10, 12, 14 and 10, then back to Poland, settling after each step.
 5. **press**: the largest bubble on screen is pressed, through its `onPress`, until the camera settles. The host samples memory.
 6. **live**: the camera jumps to Kraków at zoom 12. 20 vehicles (`BenchVehicle`, more inline children) drive loops through the markers, 10 updates a second for 10 s. Update n is due n − 1 intervals after the start; a timer that fires late sends the newest update due and skips the ones before it, as a feed whose newest position wins would. Every update re-renders the map, with new elements for the vehicles and the same elements for the other markers, as an app that only moves its vehicles would; recreating those too costs what a re-render does, which the re-render phase measures. The phase ends once the map shows the last update and settles. The host samples memory.
+
+By hand, the screen has a **Next** button at every point where the host samples memory.
+
+## How a run is driven
+
+`run.mjs` launches the app in a fresh process with the benchmark, the library and the size, and the app does the rest: it waits 5 s for its own start-up to pass, opens the scenario, runs every phase and sends the result. Where the host samples memory, the app waits for its answer, and then another 0.5 s. Nobody taps, and nothing reads the screen: on a map, that walks every marker on the UI thread, which is what the benchmark measures.
+
+| | iOS Simulator | Android |
+| --- | --- | --- |
+| The run reaches the app as | a launch argument, read with `Settings`: opening a URL would ask the person first | the URL of the intent that starts it |
+| The app tells the host | over HTTP, on the network the simulator shares with the Mac | in the log, which `run.mjs` follows: a Release build may not use plain HTTP |
+| The host answers | with the HTTP response | with a press of Back, which the app catches. An intent would pause and resume the map |
+
+Until December 2026, Maestro drove the runs and read the screen during the phases. Reports from then have no `driver`; new ones have `"driver": "app"`. Do not compare numbers across the two: measure both sides again. The benchmarks keep the names of their Maestro flows, `flow.yaml` and `hook-flow.yaml`, in `--flow` and in reports, so old commands and old reports still work.
 
 ## Metrics
 
@@ -46,7 +61,7 @@ Like first markers, the live metrics time an effect: the one that runs after Rea
 
 ## Running it
 
-Build the example in Release and install it (see CONTRIBUTING.md for the machine setup Maestro needs), then from `example/`:
+Build the example in Release and install it: `bunx expo run:ios --configuration Release`, or on Android `bun run android:release` and `adb install` (see [CONTRIBUTING.md](../../CONTRIBUTING.md)). Then from `example/`:
 
 ```bash
 node bench/run.mjs --platform ios --device <simulator udid> --runs 5 --out bench/results/ios.json
@@ -56,7 +71,11 @@ node bench/summarize.mjs bench/results/ios.json
 
 `run.mjs` also takes `--libs rnmc,rnbc`, `--counts 10000,50000,100000` and `--app-id`. Runs interleave the libraries and sizes, so drift over the session spreads over every case.
 
-Android needs a real Maps SDK key: with the placeholder in `app.json`, Google Maps draws no markers and ignores camera moves, so the zoom and press phases time out.
+Keep the screen of a phone on and leave it alone during the runs: nothing wakes it, and a press of Back would end a wait early.
+
+A run that crashes, reports an error, sends nothing for a minute after the launch, or has no result after 15 minutes is tried once more. A map that never moves, as with a placeholder Google Maps key, is such an error. When the app reports an error again, the run is saved with it, and `summarize.mjs` leaves it out. If any requested run ends without a measurement, `run.mjs` names it and exits with 1; the report still has the others.
+
+Android needs a real Maps SDK key: with the placeholder in `app.json`, Google Maps draws no markers and ignores camera moves, so a run of the map benchmark fails at the first camera move.
 
 An Android emulator slows down within a few runs in a row, every phase with it. Cold-boot it before each run (`--counts` and `--libs` with one value each, `--runs 1`), as the [29 October results](results/android-emulator-2026-10-29/README.md) did, and give each run its own `--out`: `summarize.mjs` takes them all. A phone does not slow down that way: the [2 November results](results/android-phone-2026-11-02/README.md) ran 27 runs in a row with only a pause between them.
 
@@ -67,7 +86,7 @@ One build links one version of this library's native code, so measuring another 
 1. In `example/package.json`, depend on `https://registry.npmjs.org/react-native-better-clustering/-/react-native-better-clustering-1.0.0.tgz` instead of `workspace:*`.
 2. In `example/metro.config.js`, remove the `extraNodeModules` entry, so Metro resolves the library from `example/node_modules`.
 3. In `example/app.json`, give the app another bundle identifier and package (e.g. `com.nitromapcluster.example.v100`), so both builds stay installed.
-4. `bun install`, `npx expo prebuild --clean`, and build in Release with `EXPO_PUBLIC_BENCH_RNBC_VERSION=1.0.0` set, so results carry the version.
+4. `bun install`, `npx expo prebuild --clean`, and build in Release with the commands above and `EXPO_PUBLIC_BENCH_RNBC_VERSION=1.0.0` set, so results carry the version.
 5. Run with `--libs rnbc --app-id com.nitromapcluster.example.v100`.
 
 Revert the three files afterwards.
@@ -104,4 +123,4 @@ node bench/run.mjs --platform ios --device <simulator udid> --flow hook-flow.yam
 node bench/summarize.mjs bench/results/ios-hooks.json
 ```
 
-The host samples no memory in this flow. Run it on a quiet machine: a busy one stalls the simulator for seconds at a time, in any phase.
+The host samples no memory in this benchmark. Run it on a quiet machine: a busy one stalls the simulator for seconds at a time, in any phase.

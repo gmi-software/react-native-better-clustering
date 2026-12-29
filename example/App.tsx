@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { prepareHostedRun } from './src/bench/hostedRun'
 import { startStats } from './src/hud/stats'
 import { ScenarioMenu } from './src/ScenarioMenu'
 import { ScenarioScreen } from './src/ScenarioScreen'
@@ -16,6 +17,11 @@ export default function App() {
     setScenarioId(id)
   }
   const close = useCallback(() => setScenarioId(null), [])
+
+  // `bench/run.mjs` launches the app with the benchmark run it wants.
+  useEffect(() => {
+    void prepareHostedRun().then((id) => id != null && open(id))
+  }, [])
 
   return (
     <SafeAreaProvider>

@@ -41,6 +41,7 @@ import {
   type BenchLibrary,
   type BenchLibraryId,
 } from './libraries'
+import { sendResult, takeHostedRun, waitForHost } from './hostedRun'
 import { sleep, waitUntil } from './wait'
 
 const COUNTS = [10_000, 50_000, 100_000]
@@ -119,7 +120,7 @@ type Phase =
   | 'done'
   | 'failed'
 
-/** Phases that wait for `bench-next`, so a host script can sample memory first. */
+/** Phases that wait: for the host to sample memory in a hosted run, else for `bench-next`. */
 const WAITING: Phase[] = ['ready', 'mounted', 'rerendered', 'pressed']
 
 interface MapHandle {
@@ -238,17 +239,21 @@ function JsClock({
 /**
  * The device benchmark: one library, one marker count, one scripted run.
  *
- * 1. ready: points generated, map not mounted (waits for `bench-next`)
+ * 1. ready: points generated, map not mounted (waits, see `WAITING`)
  * 2. mounting: mount the map with every marker until markers settle
  * 3. rerendering: re-render the parent at 2 Hz with the same markers
  * 4. zooming: jump into Kraków and back, then press the largest cluster
  * 5. live: at street level in Kraków, move vehicles over the markers at 10 Hz
  *
- * Results are JSON in `bench-result`; `example/bench/` runs it over Maestro.
+ * Results are JSON in `bench-result`. `example/bench/run.mjs` starts it and
+ * collects them (see `HostedRun`); by hand, pick a library and tap through.
  */
 export function BenchmarkScreen() {
-  const [libraryId, setLibraryId] = useState<BenchLibraryId>('rnbc')
-  const [count, setCount] = useState(COUNTS[1])
+  const [hosted] = useState(() => takeHostedRun('flow.yaml'))
+  const [libraryId, setLibraryId] = useState(
+    (hosted?.lib ?? 'rnbc') as BenchLibraryId
+  )
+  const [count, setCount] = useState(hosted?.count ?? COUNTS[1])
   const [phase, setPhase] = useState<Phase>('setup')
   const [points, setPoints] = useState<MapPoint[] | null>(null)
   const [mapMounted, setMapMounted] = useState(false)
@@ -284,9 +289,25 @@ export function BenchmarkScreen() {
     const frames = monitor.frames
     const waitForNext = (next: Phase) => {
       setPhase(next)
+      if (hosted != null) {
+        return waitForHost(hosted, next)
+      }
       return new Promise<void>((resolve) => {
         nextRef.current = resolve
       })
+    }
+    // Moves the camera and waits until the map reports where it ended. A map
+    // that never does, as with a placeholder Google Maps key, measures nothing.
+    const waitForRegion = async (move: () => void) => {
+      const settled = new Promise<true>((resolve) => {
+        regionWaiterRef.current = () => resolve(true)
+      })
+      move()
+      const reported = await Promise.race([settled, sleep(REGION_TIMEOUT_MS)])
+      regionWaiterRef.current = null
+      if (reported !== true) {
+        throw new Error('the map reported no region after a camera move')
+      }
     }
     // No mount, unmount or long frame for `QUIET_MS`.
     const waitForQuiet = () =>
@@ -383,13 +404,8 @@ export function BenchmarkScreen() {
       for (const { zoom, region } of ZOOM_STEPS) {
         const stepStart = performance.now()
         resetBenchCounters()
-        const settled = new Promise<void>((resolve) => {
-          regionWaiterRef.current = resolve
-        })
-        mapRef.current?.animateToRegion(region, 0)
-        await Promise.race([settled, sleep(REGION_TIMEOUT_MS)])
+        await waitForRegion(() => mapRef.current?.animateToRegion(region, 0))
         const regionMs = performance.now() - stepStart
-        regionWaiterRef.current = null
         await waitForQuiet()
         steps.push({
           zoom,
@@ -414,24 +430,21 @@ export function BenchmarkScreen() {
           largest = cluster
         }
       }
-      if (largest != null) {
-        resetBenchCounters()
-        const pressStart = performance.now()
-        const pointCount = largest.current.properties.point_count
-        const settled = new Promise<void>((resolve) => {
-          regionWaiterRef.current = resolve
-        })
-        largest.current.onPress()
-        await Promise.race([settled, sleep(REGION_TIMEOUT_MS)])
-        const regionMs = performance.now() - pressStart
-        regionWaiterRef.current = null
-        await waitForQuiet()
-        results.press = {
-          pointCount,
-          regionMs: round(regionMs),
-          ...counters(),
-          ...statsSince(pressStart),
-        }
+      if (largest == null) {
+        throw new Error('the map shows no cluster to press')
+      }
+      const pressed = largest.current
+      const pointCount = pressed.properties.point_count
+      resetBenchCounters()
+      const pressStart = performance.now()
+      await waitForRegion(() => pressed.onPress())
+      const pressMs = performance.now() - pressStart
+      await waitForQuiet()
+      results.press = {
+        pointCount,
+        regionMs: round(pressMs),
+        ...counters(),
+        ...statsSince(pressStart),
       }
       await waitForNext('pressed')
 
@@ -439,15 +452,12 @@ export function BenchmarkScreen() {
       // after the start. A late timer sends the newest update due and skips
       // the ones before it, as a feed whose newest position wins would.
       setPhase('live')
-      const settledAtKrakow = new Promise<void>((resolve) => {
-        regionWaiterRef.current = resolve
-      })
-      mapRef.current?.animateToRegion(
-        regionAtZoom(KRAKOW.latitude, KRAKOW.longitude, LIVE_ZOOM),
-        0
+      await waitForRegion(() =>
+        mapRef.current?.animateToRegion(
+          regionAtZoom(KRAKOW.latitude, KRAKOW.longitude, LIVE_ZOOM),
+          0
+        )
       )
-      await Promise.race([settledAtKrakow, sleep(REGION_TIMEOUT_MS)])
-      regionWaiterRef.current = null
       await waitForQuiet()
       liveShown.clear()
       benchBuilds.count = 0
@@ -476,6 +486,9 @@ export function BenchmarkScreen() {
         () => true,
         () => false
       )
+      if (liveShown.size === 0) {
+        throw new Error('the map showed no live update')
+      }
       const liveEnd = liveShown.get(LIVE_UPDATES) ?? performance.now()
       await waitForQuiet()
       // How old what the map showed was, on average over the phase: at each
@@ -507,9 +520,8 @@ export function BenchmarkScreen() {
         updatesSent,
         updatesShown: liveShown.size,
         stalenessMs: round(staleArea / (liveEnd - liveStart)),
-        lagMedianMs:
-          lags.length === 0 ? null : round(lags[Math.floor(lags.length / 2)]),
-        lagMaxMs: lags.length === 0 ? null : round(lags[lags.length - 1]),
+        lagMedianMs: round(lags[Math.floor(lags.length / 2)]),
+        lagMaxMs: round(lags[lags.length - 1]),
         lastUpdateMs: lastShown
           ? round(liveShown.get(LIVE_UPDATES)! - dueAt(LIVE_UPDATES))
           : null,
@@ -519,16 +531,29 @@ export function BenchmarkScreen() {
       }
 
       results.jsHeap = jsHeap()
-      setResult(JSON.stringify(results))
       setPhase('done')
     } catch (error) {
       results.error = String(error)
-      setResult(JSON.stringify(results))
       setPhase('failed')
     } finally {
       monitor.stop()
+      setResult(JSON.stringify(results))
+    }
+    if (hosted != null) {
+      await waitForHost(hosted, 'done')
+      await sendResult(hosted, results)
     }
   }
+
+  useEffect(() => {
+    if (hosted == null) {
+      return
+    }
+    const timer = setTimeout(() => void run())
+    return () => clearTimeout(timer)
+    // Once, on the mount that took the run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   if (phase === 'setup') {
     return (
@@ -613,7 +638,7 @@ export function BenchmarkScreen() {
       <ControlPanel>
         <ControlRow>
           <StatusText testID="bench-phase">Phase: {phase}</StatusText>
-          {WAITING.includes(phase) ? (
+          {hosted == null && WAITING.includes(phase) ? (
             <Chip
               label="Next"
               onPress={() => nextRef.current?.()}
