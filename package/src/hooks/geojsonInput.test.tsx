@@ -27,7 +27,7 @@ mock.module('react-native-nitro-modules', () => ({
 }))
 
 const { isClusterFeature } = await import('../geojson')
-const { Supercluster } = await import('../engine/Supercluster')
+const { Supercluster } = await import('../engine/publicSupercluster')
 const { useClusterer } = await import('./useClusterer')
 const { Clusterer } = await import('../clusterer/Clusterer')
 

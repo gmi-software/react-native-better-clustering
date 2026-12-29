@@ -58,8 +58,10 @@ export function coordsToGeoJSONFeature<P extends object>(
  *
  * @see {@linkcode ClusterProperties.cluster}
  */
-export function isClusterFeature<P = AnyProps, C = P>(
-  point: PointFeature<P, PointCoordinates> | ClusterFeature<C>
+export function isClusterFeature<C = AnyProps>(
+  // `unknown` and not a type parameter: TypeScript could infer that one from the
+  // cluster, and then the points would not match.
+  point: PointFeature<unknown, PointCoordinates> | ClusterFeature<C>
 ): point is ClusterFeature<C> {
   const properties = point.properties
   return (

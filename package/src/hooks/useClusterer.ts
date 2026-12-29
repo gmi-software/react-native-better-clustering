@@ -1,13 +1,14 @@
+// From the public entry, not '../geojson/types': an app's compiler can then name these
+// types when it writes a declaration file.
 import type {
   AnyProps,
   ClusterFeature,
-  ClusterPropsOf,
   PointCoordinates,
   PointFeature,
   PointProps,
-} from '../geojson/types'
+} from '../geojson'
 import type { MapRegion } from '../types'
-import type { Supercluster } from '../engine/Supercluster'
+import type { Supercluster } from '../engine'
 import type { MapDimensions } from '../engine/geometry'
 import { useClusterIndex } from './useClusterIndex'
 import type { UseClustererOptions } from './types'
@@ -39,8 +40,9 @@ export type { MapDimensions, UseClustererOptions }
  * `data`: `properties` that can be `null` stay so, and coordinates typed
  * `number[]` do too. `C` is what a cluster's properties hold besides
  * `ClusterProperties`: name the fields that `clusterProperties` adds, as in
- * `useClusterer<Place, { total: number }>`. Without it a cluster is typed with
- * the fields of a point, which it does not have at runtime.
+ * `useClusterer<Place, { total: number }>`. Without it a cluster has no other
+ * fields. Only for data that 1.2.0 accepted, a cluster is then typed with the
+ * fields of a point, which it does not have at runtime.
  *
  * @param data - Point features to cluster, for example a
  *   `Feature<Point, Place>[]` of `@types/geojson`.
@@ -51,25 +53,22 @@ export type { MapDimensions, UseClustererOptions }
  * @see `Clusterer`
  */
 export function useClusterer<
-  P extends object = AnyProps,
+  P extends AnyProps = AnyProps,
   C extends object = P,
-  Coordinates extends PointCoordinates = [number, number],
 >(
-  data: ReadonlyArray<PointFeature<P, Coordinates>>,
+  data: PointFeature<P>[],
   mapDimensions: MapDimensions,
   region: MapRegion,
   options?: UseClustererOptions
-): [
-  Array<PointFeature<P, Coordinates> | ClusterFeature<C>>,
-  Supercluster<P, C, Coordinates>,
-]
+): [Array<PointFeature<P> | ClusterFeature<C>>, Supercluster<P, C>]
 /**
- * {@linkcode useClusterer} for points whose `properties` can be `null`, and for
- * `useClusterer<Place>` with coordinates typed `number[]`.
+ * {@linkcode useClusterer} for what 1.2.0 did not accept: a
+ * `Feature<Point, P>[]` of `@types/geojson`, a readonly array, and `properties`
+ * declared as an `interface` or that can be `null`.
  */
 export function useClusterer<
   P extends PointProps,
-  C extends object = ClusterPropsOf<P>,
+  C extends object = object,
   Coordinates extends PointCoordinates = number[],
 >(
   data: ReadonlyArray<PointFeature<P, Coordinates>>,

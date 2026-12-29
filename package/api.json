@@ -1,12 +1,8 @@
 {
   "exports": {
     ".": {
-      "ClusterFeature": "ClusterFeature",
       "ClusteredMapViewProps": "ClusteredMapViewProps",
-      "GeoJSONFeature": "GeoJSONFeature",
-      "MapRegion": "MapRegion",
       "MapView": "CompatMapView",
-      "PointFeature": "PointFeature",
       "RenderClusterProps": "RenderClusterProps",
       "default": "CompatMapView"
     },
@@ -26,7 +22,6 @@
       "ClusterBounds": "ClusterBounds",
       "ClusterEngine": "ClusterEngine",
       "ClusterEngineOptions": "ClusterEngineOptions",
-      "ClusterFeature": "ClusterFeature",
       "ClusterPropertyConfig": "ClusterPropertyConfig",
       "DEFAULT_MAX_ZOOM": "DEFAULT_MAX_ZOOM",
       "DEFAULT_MIN_ZOOM": "DEFAULT_MIN_ZOOM",
@@ -36,9 +31,9 @@
       "GEO_VIEWPORT_TILE_SIZE": "GEO_VIEWPORT_TILE_SIZE",
       "MapDimensions": "MapDimensions",
       "MapRegion": "MapRegion",
-      "PointFeature": "PointFeature",
       "ReducerKind": "ReducerKind",
       "Supercluster": "Supercluster",
+      "SuperclusterConstructor": "SuperclusterConstructor",
       "SuperclusterOptions": "SuperclusterOptions",
       "Viewport": "Viewport",
       "bboxToViewport": "bboxToViewport",
@@ -53,7 +48,6 @@
       "BBox": "BBox",
       "ClusterFeature": "ClusterFeature",
       "ClusterProperties": "ClusterProperties",
-      "ClusterPropsOf": "ClusterPropsOf",
       "CoordInput": "CoordInput",
       "GeoJSONFeature": "GeoJSONFeature",
       "MapRegion": "MapRegion",
@@ -66,31 +60,22 @@
       "isClusterFeature": "isClusterFeature"
     },
     "./hooks": {
-      "ClusterFeature": "ClusterFeature",
       "MapDimensions": "MapDimensions",
       "MapRegion": "MapRegion",
-      "PointFeature": "PointFeature",
       "UseClustererOptions": "UseClustererOptions",
       "stabilizeClusterFeatures": "stabilizeClusterFeatures",
       "useClusterer": "useClusterer"
     },
     "./compat": {
-      "ClusterFeature": "ClusterFeature",
       "ClusteredMapViewProps": "ClusteredMapViewProps",
-      "GeoJSONFeature": "GeoJSONFeature",
-      "MapRegion": "MapRegion",
       "MapView": "CompatMapView",
-      "PointFeature": "PointFeature",
       "RenderClusterProps": "RenderClusterProps",
       "default": "CompatMapView"
     },
     "./clusterer": {
-      "ClusterFeature": "ClusterFeature",
       "Clusterer": "Clusterer",
       "ClustererInputProps": "ClustererInputProps",
-      "ClustererProps": "ClustererProps",
-      "MapRegion": "MapRegion",
-      "PointFeature": "PointFeature"
+      "ClustererProps": "ClustererProps"
     }
   },
   "augmentations": {
@@ -107,7 +92,8 @@
     "MutableRefObject": "MutableRefObject from react",
     "React": "default from react",
     "ReactElement": "ReactElement from react",
-    "Region": "Region from react-native-maps"
+    "Region": "Region from react-native-maps",
+    "SuperclusterClass": "Supercluster"
   },
   "declarations": {
     "AnyProps": "type AnyProps = Record<string, unknown>",
@@ -159,7 +145,6 @@
       "reduce": "reduce: ReducerKind",
       "source": "source: string"
     },
-    "ClusterPropsOf": "type ClusterPropsOf<P> = [ NonNullable<P> ] extends [ never ] ? object : NonNullable<P>",
     "ClusteredMapViewProps": {
       "": "interface ClusteredMapViewProps extends Omit<MapViewProps, 'onRegionChangeComplete'>",
       "animationEnabled": "animationEnabled?: boolean",
@@ -198,19 +183,19 @@
       "tracksViewChanges": "tracksViewChanges?: boolean",
       "width": "width?: number"
     },
-    "Clusterer": "function Clusterer<P extends object = AnyProps, C extends object = P, Coordinates extends PointCoordinates = [ number, number ]>(props: ClustererInputProps<P, C, Coordinates>): ReactElement; function Clusterer<P extends PointProps, C extends object = ClusterPropsOf<P>, Coordinates extends PointCoordinates = number[]>(props: ClustererInputProps<P, C, Coordinates>): ReactElement; function Clusterer<P extends AnyProps = AnyProps>(props: ClustererProps<P>): ReactElement",
+    "Clusterer": "function Clusterer<P extends AnyProps = AnyProps, C extends object = P>(props: ClustererProps<P, C>): ReactElement; function Clusterer<P extends PointProps, C extends object = object, Coordinates extends PointCoordinates = number[]>(props: ClustererInputProps<P, C, Coordinates>): ReactElement; function Clusterer<P extends AnyProps = AnyProps>(props: ClustererProps<P>): ReactElement",
     "ClustererInputProps": {
-      "": "interface ClustererInputProps<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]> extends Omit<ClustererProps<P, C, Coordinates>, 'data'>",
-      "data": "data: ReadonlyArray<PointFeature<P, Coordinates>>"
-    },
-    "ClustererProps": {
-      "": "interface ClustererProps<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]>",
-      "data": "data: PointFeature<P, Coordinates>[]",
+      "": "interface ClustererInputProps<P extends PointProps, C extends object = object, Coordinates extends PointCoordinates = number[]>",
+      "data": "data: PointFeature<P, Coordinates>[] | ReadonlyArray<PointFeature<P, Coordinates>>",
       "mapDimensions": "mapDimensions: MapDimensions",
       "onError": "onError?: (error: Error) => void",
       "options": "options?: SuperclusterOptions",
       "region": "region: MapRegion",
       "renderItem": "renderItem: (feature: PointFeature<P, Coordinates> | ClusterFeature<C>) => ReactElement"
+    },
+    "ClustererProps": {
+      "": "interface ClustererProps<P extends AnyProps = AnyProps, C extends object = P> extends ClustererInputProps<P, C, [ number, number ]>",
+      "data": "data: PointFeature<P>[]"
     },
     "CompatMapView": "CompatMapView: React.ForwardRefExoticComponent<ClusteredMapViewProps & React.RefAttributes<MapView>>; type CompatMapView = MapView",
     "CoordInput": "type CoordInput = [ number, number ] | { latitude: number; longitude: number; } | { lat: number; lng: number; }",
@@ -285,8 +270,8 @@
     "ReducerKind": "type ReducerKind = 'sum' | 'min' | 'max'",
     "RenderClusterProps": "type RenderClusterProps = ClusterFeature & { onPress: () => void; clusterColor: string; clusterTextColor: string; clusterFontFamily?: string; tracksViewChanges: boolean; }",
     "Supercluster": "interface Supercluster<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]> extends SuperclusterClass<P, C, Coordinates>; Supercluster: SuperclusterConstructor",
-    "SuperclusterClass": {
-      "": "class SuperclusterClass<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]>",
+    "Supercluster (engine/Supercluster.d.ts)": {
+      "": "class Supercluster<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]>",
       "Constructor": "constructor(options?: SuperclusterOptions)",
       "destroy": "destroy(): void",
       "getAllLeaves": "getAllLeaves(clusterId: number, offset?: number): PointFeature<P, Coordinates>[]",
@@ -303,8 +288,8 @@
     },
     "SuperclusterConstructor": {
       "": "interface SuperclusterConstructor",
-      "ConstructSignature": "new <P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]>(options?: SuperclusterOptions): Supercluster<P, C, Coordinates>; new <P extends AnyProps = AnyProps>(options?: SuperclusterOptions): Supercluster<P>",
-      "prototype": "readonly prototype: (typeof SuperclusterClass)['prototype']"
+      "ConstructSignature": "new <P extends AnyProps = AnyProps>(options?: SuperclusterOptions): Supercluster<P>; new <P extends PointProps, C extends object, Coordinates extends PointCoordinates = [ number, number ]>(options?: SuperclusterOptions): Supercluster<P, C, Coordinates>; new <P extends AnyProps = AnyProps>(options?: SuperclusterOptions): Supercluster<P>",
+      "prototype": "readonly prototype: Supercluster<any, any, any>"
     },
     "SuperclusterOptions": {
       "": "interface SuperclusterOptions",
@@ -337,12 +322,12 @@
     "formatDistance": "function formatDistance(meters: number): string",
     "getNearestPoints": "function getNearestPoints<T extends GeoCoordinate>(points: T[], origin: GeoCoordinate, limit: number, radiusKm?: number): Array<PointWithDistance & T>",
     "haversineDistance": "function haversineDistance(a: GeoCoordinate, b: GeoCoordinate): number",
-    "isClusterFeature": "function isClusterFeature<P = AnyProps, C = P>(point: PointFeature<P, PointCoordinates> | ClusterFeature<C>): point is ClusterFeature<C>",
+    "isClusterFeature": "function isClusterFeature<C = AnyProps>(point: PointFeature<unknown, PointCoordinates> | ClusterFeature<C>): point is ClusterFeature<C>",
     "isValidRegion": "function isValidRegion(region: MapRegion): boolean",
     "packPoints": "function packPoints(coordinates: ReadonlyArray<PackableCoordinate>, options?: PackPointsOptions): PackedPoints",
     "regionToBBox": "function regionToBBox(region: MapRegion): BBox",
     "sortPointsByDistance": "function sortPointsByDistance<T extends GeoCoordinate>(points: T[], origin: GeoCoordinate): Array<PointWithDistance & T>",
     "stabilizeClusterFeatures": "function stabilizeClusterFeatures<F extends PointOrClusterFeature<PointProps, object, PointCoordinates>>(previous: F[], next: F[], keyOf?: (feature: F) => string | number): F[]; function stabilizeClusterFeatures<P extends AnyProps>(previous: Array<PointOrClusterFeature<P>>, next: Array<PointOrClusterFeature<P>>, keyOf?: (feature: PointOrClusterFeature<P>) => string | number): Array<PointOrClusterFeature<P>>",
-    "useClusterer": "function useClusterer<P extends object = AnyProps, C extends object = P, Coordinates extends PointCoordinates = [ number, number ]>(data: ReadonlyArray<PointFeature<P, Coordinates>>, mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P, Coordinates> | ClusterFeature<C>>, Supercluster<P, C, Coordinates> ]; function useClusterer<P extends PointProps, C extends object = ClusterPropsOf<P>, Coordinates extends PointCoordinates = number[]>(data: ReadonlyArray<PointFeature<P, Coordinates>>, mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P, Coordinates> | ClusterFeature<C>>, Supercluster<P, C, Coordinates> ]; function useClusterer<P extends AnyProps = AnyProps>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<P>>, Supercluster<P> ]"
+    "useClusterer": "function useClusterer<P extends AnyProps = AnyProps, C extends object = P>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<C>>, Supercluster<P, C> ]; function useClusterer<P extends PointProps, C extends object = object, Coordinates extends PointCoordinates = number[]>(data: ReadonlyArray<PointFeature<P, Coordinates>>, mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P, Coordinates> | ClusterFeature<C>>, Supercluster<P, C, Coordinates> ]; function useClusterer<P extends AnyProps = AnyProps>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<P>>, Supercluster<P> ]"
   }
 }

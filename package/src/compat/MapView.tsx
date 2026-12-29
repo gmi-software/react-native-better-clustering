@@ -30,7 +30,7 @@ import type {
   PointFeature,
 } from '../geojson/types'
 import { isClusterFeature } from '../geojson'
-import { Supercluster } from '../engine/Supercluster'
+import { Supercluster } from '../engine/publicSupercluster'
 import {
   DEFAULT_MAX_ZOOM,
   DEFAULT_MIN_ZOOM,

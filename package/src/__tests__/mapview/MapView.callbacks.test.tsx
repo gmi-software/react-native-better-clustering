@@ -36,7 +36,7 @@ import {
 } from './harness'
 
 const { default: MapView } = await import('../../compat/MapView')
-const { Supercluster } = await import('../../engine/Supercluster')
+const { Supercluster } = await import('../../engine/publicSupercluster')
 
 type MapViewProps = React.ComponentProps<typeof MapView>
 

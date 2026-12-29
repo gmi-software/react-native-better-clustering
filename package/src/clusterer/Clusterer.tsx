@@ -1,31 +1,35 @@
 import React, { useMemo, type ReactElement } from 'react'
 
+// From the public entry, not '../geojson/types': an app's compiler can then name these
+// types when it writes a declaration file.
 import type {
   AnyProps,
   ClusterFeature,
-  ClusterPropsOf,
   PointCoordinates,
   PointFeature,
   PointProps,
-} from '../geojson/types'
+} from '../geojson'
 import { useClusterer } from '../hooks/useClusterer'
 import type { MapRegion } from '../types'
 import type { SuperclusterOptions } from '../engine/types'
 import type { MapDimensions } from '../engine/geometry'
 
 /**
- * Props for {@linkcode Clusterer}. The type parameters are the ones of
- * {@linkcode useClusterer}.
+ * Props for {@linkcode Clusterer} with any GeoJSON points. The type parameters
+ * are the ones of {@linkcode useClusterer}.
  *
  * @see {@linkcode useClusterer}
  */
-export interface ClustererProps<
-  P extends PointProps = AnyProps,
-  C extends object = NonNullable<P>,
-  Coordinates extends PointCoordinates = [number, number],
+export interface ClustererInputProps<
+  P extends PointProps,
+  C extends object = object,
+  Coordinates extends PointCoordinates = number[],
 > {
   /** Point features to cluster. */
-  data: PointFeature<P, Coordinates>[]
+  // The mutable array is a readonly one too. It is written out because
+  // `memo(Clusterer) as typeof Clusterer` does not compile without it.
+  data:
+    PointFeature<P, Coordinates>[] | ReadonlyArray<PointFeature<P, Coordinates>>
   /** Current map region ({@linkcode MapRegion}). */
   region: MapRegion
   /** Map size in pixels ({@linkcode MapDimensions}). */
@@ -46,17 +50,17 @@ export interface ClustererProps<
 }
 
 /**
- * What {@linkcode Clusterer} accepts: {@linkcode ClustererProps}, where `data`
- * can also be a readonly array. `ClustererProps` keeps the mutable array, for
- * components that take `data` from it and pass it on.
+ * Props for {@linkcode Clusterer} with the points that 1.2.0 accepted. For
+ * other points use {@linkcode ClustererInputProps}.
+ *
+ * @see {@linkcode useClusterer}
  */
-export interface ClustererInputProps<
-  P extends PointProps = AnyProps,
-  C extends object = NonNullable<P>,
-  Coordinates extends PointCoordinates = [number, number],
-> extends Omit<ClustererProps<P, C, Coordinates>, 'data'> {
+export interface ClustererProps<
+  P extends AnyProps = AnyProps,
+  C extends object = P,
+> extends ClustererInputProps<P, C, [number, number]> {
   /** Point features to cluster. */
-  data: ReadonlyArray<PointFeature<P, Coordinates>>
+  data: PointFeature<P>[]
 }
 
 /**
@@ -64,18 +68,13 @@ export interface ClustererInputProps<
  *
  * Thin adapter over {@linkcode useClusterer} for apps that prefer a component over a hook.
  */
-export function Clusterer<
-  P extends object = AnyProps,
-  C extends object = P,
-  Coordinates extends PointCoordinates = [number, number],
->(props: ClustererInputProps<P, C, Coordinates>): ReactElement
-/**
- * {@linkcode Clusterer} for points whose `properties` can be `null`, and for
- * `<Clusterer<Place>>` with coordinates typed `number[]`.
- */
+export function Clusterer<P extends AnyProps = AnyProps, C extends object = P>(
+  props: ClustererProps<P, C>
+): ReactElement
+/** {@linkcode Clusterer} for what 1.2.0 did not accept. */
 export function Clusterer<
   P extends PointProps,
-  C extends object = ClusterPropsOf<P>,
+  C extends object = object,
   Coordinates extends PointCoordinates = number[],
 >(props: ClustererInputProps<P, C, Coordinates>): ReactElement
 /**

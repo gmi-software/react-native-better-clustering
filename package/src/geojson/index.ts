@@ -3,7 +3,6 @@ export type {
   BBox,
   ClusterFeature,
   ClusterProperties,
-  ClusterPropsOf,
   GeoJSONFeature,
   PointCoordinates,
   PointFeature,

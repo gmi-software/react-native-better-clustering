@@ -6,7 +6,14 @@
  */
 /* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any, react-hooks/refs, react-hooks/set-state-in-effect, react-hooks/set-state-in-render --
    Most values are here only for their type, and nothing renders. */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import RNMapView, { Marker, type Region } from 'react-native-maps'
 
 import DefaultMapView, {
@@ -299,6 +306,8 @@ export function Clusterers(props: ClustererProps<Place>) {
     </>
   )
 }
+
+export const MemoClusterer = memo(Clusterer) as typeof Clusterer
 
 // Generic wrappers
 

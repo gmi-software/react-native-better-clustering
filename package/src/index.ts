@@ -4,9 +4,3 @@ export type {
   ClusteredMapViewProps,
   RenderClusterProps,
 } from './compat/MapView'
-export type {
-  ClusterFeature,
-  GeoJSONFeature,
-  PointFeature,
-} from './geojson/types'
-export type { MapRegion } from './types'

@@ -10,7 +10,7 @@ import type {
 } from '../geojson/types'
 import type { MapRegion } from '../types'
 import { DEFAULT_SUPERCLUSTER_OPTIONS } from '../engine/defaults'
-import { Supercluster } from '../engine/Supercluster'
+import { Supercluster } from '../engine/publicSupercluster'
 import type { MapDimensions } from '../engine/geometry'
 import {
   createSameContentCache,

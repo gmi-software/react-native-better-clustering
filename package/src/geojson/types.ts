@@ -91,15 +91,6 @@ export interface ClusterProperties {
 export type ClusterFeature<P = AnyProps> = PointFeature<ClusterProperties & P>
 
 /**
- * `P` without `null`, or `object` when every point has `properties: null`.
- * `useClusterer` and `Clusterer` use it for clusters when you give no type for
- * them: a cluster always has properties, also when its points have none.
- */
-export type ClusterPropsOf<P> = [NonNullable<P>] extends [never]
-  ? object
-  : NonNullable<P>
-
-/**
  * Either a single point or a cluster returned from clustering queries. `C` is
  * what a cluster has besides {@linkcode ClusterProperties}.
  *

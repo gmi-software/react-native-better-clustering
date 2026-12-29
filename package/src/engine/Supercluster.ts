@@ -7,7 +7,7 @@ import type {
   PointCoordinates,
   PointFeature,
   PointProps,
-} from '../geojson/types'
+} from '../geojson'
 import type { ClusterEngine } from '../specs/ClusterEngine.nitro'
 import type { EngineClusterNode } from '../specs/EngineClusterNode'
 import type { MapRegion } from '../types'
@@ -54,8 +54,11 @@ function abbreviateCount(count: number): string {
   return String(count)
 }
 
-// Exported below as `Supercluster`.
-class SuperclusterClass<
+/**
+ * The implementation. Import `Supercluster` from `./publicSupercluster`, which
+ * is this class with the constructor types that apps get.
+ */
+export class Supercluster<
   P extends PointProps = AnyProps,
   C extends object = NonNullable<P>,
   Coordinates extends PointCoordinates = [number, number],
@@ -146,7 +149,7 @@ class SuperclusterClass<
    */
   async loadAsyncFrom(
     points: ReadonlyArray<PointFeature<P, Coordinates>>,
-    previous: SuperclusterClass<P, C, Coordinates> | null
+    previous: Supercluster<P, C, Coordinates> | null
   ): Promise<this> {
     this.throwIfDestroyed()
 
@@ -572,47 +575,3 @@ class SuperclusterClass<
     return cluster
   }
 }
-
-/**
- * The constructor. It is written out because the class accepts more than 1.2.0
- * did: an `interface`, or `properties` that can be `null`.
- */
-interface SuperclusterConstructor {
-  new <
-    P extends PointProps = AnyProps,
-    C extends object = NonNullable<P>,
-    Coordinates extends PointCoordinates = [number, number],
-  >(
-    options?: SuperclusterOptions
-  ): Supercluster<P, C, Coordinates>
-  // As 1.2.0 declared it. Keep it last: TypeScript reads
-  // `InstanceType<typeof Supercluster>` from the last signature.
-  new <P extends AnyProps = AnyProps>(
-    options?: SuperclusterOptions
-  ): Supercluster<P>
-  readonly prototype: (typeof SuperclusterClass)['prototype']
-}
-
-/**
- * High-level JavaScript wrapper around {@linkcode ClusterEngine} with GeoJSON I/O.
- *
- * Load points once with {@linkcode Supercluster.load} or {@linkcode Supercluster.loadAsync},
- * query clusters, then call {@linkcode Supercluster.destroy} when done.
- *
- * Queries return the point objects you loaded, so the type parameters say what
- * you load: `P` is the type of a point's `properties`, and `Coordinates` that of
- * its coordinates, `number[]` for a `Feature<Point, P>` of `@types/geojson`.
- * `C` is what a cluster's properties hold besides `ClusterProperties`: name the
- * fields that `clusterProperties` adds. It defaults to `P`, although a cluster
- * has no field of a point at runtime.
- *
- * @see `createClusterEngine`
- */
-// An interface and not a type alias, so `T extends Supercluster<infer P>` works.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface Supercluster<
-  P extends PointProps = AnyProps,
-  C extends object = NonNullable<P>,
-  Coordinates extends PointCoordinates = [number, number],
-> extends SuperclusterClass<P, C, Coordinates> {}
-export const Supercluster: SuperclusterConstructor = SuperclusterClass

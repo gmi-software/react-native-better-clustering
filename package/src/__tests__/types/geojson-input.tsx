@@ -16,7 +16,7 @@ import type {
 import React, { useRef } from 'react'
 import type RNMapView from 'react-native-maps'
 
-import DefaultMapView, { MapView, type MapRegion } from '../..'
+import DefaultMapView, { MapView } from '../..'
 import { Clusterer } from '../../clusterer'
 import CompatDefault, { MapView as CompatMapView } from '../../compat'
 import { Supercluster, type MapDimensions } from '../../engine'
@@ -29,7 +29,11 @@ import {
   type PointFeature,
   type PointProps,
 } from '../../geojson'
-import { stabilizeClusterFeatures, useClusterer } from '../../hooks'
+import {
+  stabilizeClusterFeatures,
+  useClusterer,
+  type MapRegion,
+} from '../../hooks'
 import { same, type Equal } from './equal'
 
 // An `interface` has no index signature, unlike a `type`.
@@ -37,6 +41,8 @@ interface Place {
   id: string
   price: number
 }
+/** The same as a `type`, which 1.2.0 accepted. */
+type TypedPlace = { id: string; price: number }
 interface Totals {
   total: number
 }
@@ -45,6 +51,8 @@ declare const size: MapDimensions
 declare const region: MapRegion
 /** This package's own type, with coordinates that are a pair. */
 declare const points: PointFeature<Place>[]
+declare const typedPoints: PointFeature<TypedPlace>[]
+declare const readonlyTyped: readonly PointFeature<TypedPlace>[]
 declare const features: Feature<Point, Place>[]
 declare const collection: FeatureCollection<Point, Place>
 declare const readonlyFeatures: readonly Feature<Point, Place>[]
@@ -61,14 +69,15 @@ declare const frozen: ReadonlyArray<{
 }>
 
 type PlaceFeature = PointFeature<Place, number[]>
-type PlaceItems = Array<PlaceFeature | ClusterFeature<Place>>
+// A cluster has no field of a place, and the default type says so.
+type PlaceItems = Array<PlaceFeature | ClusterFeature<object>>
 
 export function Interfaces() {
   const [items, index] = useClusterer(points, size, region)
   same<
-    Equal<typeof items, Array<PointFeature<Place> | ClusterFeature<Place>>>
+    Equal<typeof items, Array<PointFeature<Place> | ClusterFeature<object>>>
   >()
-  same<Equal<typeof index, Supercluster<Place>>>()
+  same<Equal<typeof index, Supercluster<Place, object>>>()
   const point = coordsToGeoJSONFeature([1, 2], points[0]!.properties)
   same<Equal<typeof point, PointFeature<Place>>>()
 }
@@ -76,7 +85,7 @@ export function Interfaces() {
 export function GeoJSONFeatures() {
   const [items, index] = useClusterer(features, size, region)
   same<Equal<typeof items, PlaceItems>>()
-  same<Equal<typeof index, Supercluster<Place, Place, number[]>>>()
+  same<Equal<typeof index, Supercluster<Place, object, number[]>>>()
 
   const [explicit, explicitIndex] = useClusterer<Place>(features, size, region)
   same<Equal<typeof explicit, typeof items>>()
@@ -92,7 +101,9 @@ export function GeoJSONFeatures() {
 
   for (const item of items) {
     if (isClusterFeature(item)) {
-      same<Equal<typeof item, ClusterFeature<Place>>>()
+      same<Equal<typeof item, ClusterFeature<object>>>()
+      // @ts-expect-error A cluster has no field of a point.
+      void item.properties.price
     } else {
       same<Equal<typeof item, PlaceFeature>>()
       void isClusterFeature<Place>(item)
@@ -113,8 +124,17 @@ export function ReadonlyFeatures() {
       typeof items,
       Array<
         | PointFeature<Readonly<Place>, readonly [number, number]>
-        | ClusterFeature<Readonly<Place>>
+        | ClusterFeature<object>
       >
+    >
+  >()
+
+  // 1.2.0 did not take a readonly array of its own points either.
+  const [typed] = useClusterer(readonlyTyped, size, region)
+  same<
+    Equal<
+      typeof typed,
+      Array<PointFeature<TypedPlace> | ClusterFeature<object>>
     >
   >()
   return point
@@ -137,7 +157,7 @@ export function Altitude() {
       typeof items,
       Array<
         | PointFeature<{ id: string }, [number, number, number]>
-        | ClusterFeature<{ id: string }>
+        | ClusterFeature<object>
       >
     >
   >()
@@ -149,10 +169,7 @@ export function NullProperties() {
   same<
     Equal<
       typeof plain,
-      Array<
-        | PointFeature<GeoJsonProperties, number[]>
-        | ClusterFeature<NonNullable<GeoJsonProperties>>
-      >
+      Array<PointFeature<GeoJsonProperties, number[]> | ClusterFeature<object>>
     >
   >()
   same<
@@ -173,7 +190,7 @@ export function NullProperties() {
   const [some] = useClusterer(sometimesNull, size, region)
   for (const item of some) {
     if (isClusterFeature(item)) {
-      same<Equal<typeof item.properties, ClusterProperties & Place>>()
+      same<Equal<typeof item.properties, ClusterProperties & object>>()
     } else {
       same<Equal<typeof item.properties, Place | null>>()
     }
@@ -219,21 +236,35 @@ export function ClusterProps() {
       { source: 'price', key: 'total', reduce: 'sum' as const },
     ],
   }
-  const [items, index] = useClusterer<Place, Totals>(
+  const [items, index] = useClusterer<TypedPlace, Totals>(
+    typedPoints,
+    size,
+    region,
+    options
+  )
+  same<
+    Equal<
+      typeof items,
+      Array<PointFeature<TypedPlace> | ClusterFeature<Totals>>
+    >
+  >()
+  same<Equal<typeof index, Supercluster<TypedPlace, Totals>>>()
+  const clusters = items.filter(isClusterFeature)
+  same<Equal<typeof clusters, ClusterFeature<Totals>[]>>()
+  const total: number = clusters[0]!.properties.total
+  // @ts-expect-error A cluster has no field of a point.
+  void clusters[0]!.properties.price
+
+  // With named types, coordinates are a `number[]` unless the third says more.
+  const [pairs] = useClusterer<Place, Totals, [number, number]>(
     points,
     size,
     region,
     options
   )
   same<
-    Equal<typeof items, Array<PointFeature<Place> | ClusterFeature<Totals>>>
+    Equal<typeof pairs, Array<PointFeature<Place> | ClusterFeature<Totals>>>
   >()
-  same<Equal<typeof index, Supercluster<Place, Totals>>>()
-  const clusters = items.filter(isClusterFeature)
-  same<Equal<typeof clusters, ClusterFeature<Totals>[]>>()
-  const total: number = clusters[0]!.properties.total
-  // @ts-expect-error A cluster has no field of a point.
-  void clusters[0]!.properties.price
 
   const [geo] = useClusterer<Place, Totals>(features, size, region, options)
   same<Equal<typeof geo, Array<PlaceFeature | ClusterFeature<Totals>>>>()
@@ -263,7 +294,6 @@ export function Index() {
     >
   >()
 
-  // Without the second type a cluster would be `ClusterProperties & null`.
   const onlyNull = new Supercluster<null, object, number[]>()
   onlyNull.load(nullFeatures)
   const nullItem = onlyNull.getClusters([0, 0, 1, 1], 3)[0]!
@@ -273,21 +303,24 @@ export function Index() {
       PointFeature<null, number[]> | ClusterFeature<object>
     >
   >()
-  const unnamed = new Supercluster<null>().getClusters([0, 0, 1, 1], 3)
-  same<
-    Equal<typeof unnamed, Array<PointFeature<null> | ClusterFeature<never>>>
-  >()
 
-  const pairs = new Supercluster<Place>()
+  // @ts-expect-error No default for the second type is true, so name it.
+  new Supercluster<null>()
+  // @ts-expect-error The same for an `interface`.
+  new Supercluster<Place>()
+  // @ts-expect-error No index can have the type that claims a point's fields.
+  const claims: Supercluster<Place> = new Supercluster<Place, object>()
+
+  const pairs = new Supercluster<Place, object>()
   // @ts-expect-error `getLeaves` of this index says that coordinates are a pair.
   pairs.load(features)
   // @ts-expect-error The same for `loadAsync`.
   pairs.loadAsync(features)
   // @ts-expect-error `null` is not a `Place`.
-  new Supercluster<Place, Place, number[]>().load(sometimesNull)
+  new Supercluster<Place, object, number[]>().load(sometimesNull)
   // @ts-expect-error Its queries return arrays of any length, not pairs.
-  const wrong: Supercluster<Place> = new Supercluster<Place, Place, number[]>()
-  return wrong
+  const wrong: typeof pairs = new Supercluster<Place, object, number[]>()
+  return [claims, wrong]
 }
 
 export function Wrapper<
@@ -322,7 +355,15 @@ export const Clusterers = () => (
       mapDimensions={size}
       renderItem={(item) => {
         same<Equal<typeof item, PlaceItems[number]>>()
-        return <MapView key={item.properties.id} />
+        return (
+          <MapView
+            key={
+              isClusterFeature(item)
+                ? item.properties.cluster_id
+                : item.properties.id
+            }
+          />
+        )
       }}
     />
     <Clusterer<Place, Totals>

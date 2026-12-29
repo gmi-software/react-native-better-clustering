@@ -41,7 +41,7 @@ Maps visible clustered features to React elements via `renderItem`.
 
 | Prop | Type | Description |
 |------|------|-------------|
-| `data` | `PointFeature[]` | Points to cluster (memoize with `useMemo`; the index rebuilds only when coordinates change) |
+| `data` | `PointFeature[]` | Points to cluster (memoize with `useMemo`; the index rebuilds only when coordinates change). In 1.3.0+ also a readonly array, and [your own GeoJSON](./types.md#your-own-geojson), such as a `Feature<Point, P>[]` |
 | `region` | `MapRegion` | Current map region |
 | `mapDimensions` | `{ width, height }` | Map size in pixels |
 | `options` | `SuperclusterOptions` | Optional clustering options |

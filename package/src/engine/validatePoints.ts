@@ -1,8 +1,4 @@
-import type {
-  PointCoordinates,
-  PointFeature,
-  PointProps,
-} from '../geojson/types'
+import type { PointCoordinates, PointFeature, PointProps } from '../geojson'
 
 /** Result of {@linkcode partitionValidPoints}. */
 export interface PartitionedPoints<

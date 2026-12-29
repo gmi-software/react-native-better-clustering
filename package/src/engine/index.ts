@@ -5,7 +5,8 @@ export {
   DEFAULT_VIEWPORT_TILE_SIZE,
   GEO_VIEWPORT_TILE_SIZE,
 } from './defaults'
-export { Supercluster } from './Supercluster'
+export { Supercluster } from './publicSupercluster'
+export type { SuperclusterConstructor } from './publicSupercluster'
 export type {
   SuperclusterOptions,
   ClusterPropertyConfig,
@@ -21,7 +22,6 @@ export {
 } from './geometry'
 export type { MapDimensions } from './geometry'
 
-export type { ClusterFeature, PointFeature } from '../geojson/types'
 export type { MapRegion } from '../types'
 
 export type { ClusterBounds } from '../specs/ClusterBounds'
