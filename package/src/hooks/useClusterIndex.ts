@@ -6,16 +6,19 @@ import type { MapRegion } from '../types'
 import { DEFAULT_SUPERCLUSTER_OPTIONS } from '../engine/defaults'
 import { Supercluster } from '../engine/Supercluster'
 import type { MapDimensions } from '../engine/geometry'
-import { hasSameIndexContent, type SameFeature } from './indexContent'
+import {
+  createSameContentCache,
+  hasSameIndexContentAs,
+  type SameContentCache,
+  type SameFeature,
+} from './indexContent'
 import { stabilizeClusterFeatures } from './stabilizeClusters'
 import type { UseClustererOptions } from './types'
 
 type Features<P extends AnyProps> = Array<PointFeature<P> | ClusterFeature<P>>
 
-/** The `data` the hook has seen, and the array its index content came from. */
+/** The array the index content came from, and what it was compared under. */
 interface IndexInput<P extends AnyProps> {
-  /** The latest `data` array. */
-  latest: PointFeature<P>[]
   /** The first array with the current index content; builds are keyed on it. */
   indexed: PointFeature<P>[]
   /** Bumped whenever the index content changes. */
@@ -154,30 +157,40 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
   // one pass over the points and no native work. New `clusterProperties`
   // change what counts as content, so they start a new version from the
   // newest array.
+  // A new array alone never sets state: a component that creates `data` inline
+  // would hand over another one when that renders it again, and so on.
   const [input, setInput] = useState<IndexInput<P>>(() => ({
-    latest: data,
     indexed: data,
     version: 0,
     clusterPropertiesKey,
   }))
-  let current = input
-  if (
-    data !== input.latest ||
-    clusterPropertiesKey !== input.clusterPropertiesKey
-  ) {
-    current =
+  const [sameContentCache] = useState<SameContentCache<P>>(
+    createSameContentCache
+  )
+  const sameContent = useMemo(
+    () =>
       clusterPropertiesKey === input.clusterPropertiesKey &&
-      hasSameIndexContent(input.latest, data, clusterProperties, isSameFeature)
-        ? { ...input, latest: data }
-        : {
-            latest: data,
-            indexed: data,
-            version: input.version + 1,
-            clusterPropertiesKey,
-          }
+      hasSameIndexContentAs(
+        sameContentCache,
+        input,
+        data,
+        clusterProperties,
+        isSameFeature
+      ),
+    // `clusterPropertiesKey` stands in for `clusterProperties`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, input, clusterPropertiesKey, isSameFeature, sameContentCache]
+  )
+  let current = input
+  if (!sameContent) {
+    current = {
+      indexed: data,
+      version: input.version + 1,
+      clusterPropertiesKey,
+    }
     setInput(current)
   }
-  const { latest, indexed, version } = current
+  const { indexed, version } = current
 
   const [active, setActive] = useState<ActiveIndex<P> | null>(null)
   // The engine a new build starts from, read when that build starts.
@@ -244,8 +257,9 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
     })
 
     // From the active index: when few points moved, only the clustering
-    // around them is done again.
-    next.loadAsyncFrom(indexed, activeRef.current?.supercluster ?? null).then(
+    // around them is done again. From `data`, not `indexed`: the content is
+    // the same, and the first query then returns the newest points.
+    next.loadAsyncFrom(data, activeRef.current?.supercluster ?? null).then(
       () => {
         buildingRef.current = false
         // Unmounted or hidden: build again if this shows again.
@@ -282,7 +296,8 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
       }
     )
     // `buildKey` covers every option, so a new inline `options` object never
-    // starts a build. Running again for a settled build starts the next one.
+    // starts a build, and neither does `data` with the same content, which
+    // keeps `indexed`. Running again for a settled build starts the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indexed, buildKey, settledBuilds])
 
@@ -308,9 +323,9 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
       active.version === version &&
       active.supercluster.isLoaded
     ) {
-      active.supercluster.replaceLoadedFeatures(latest)
+      active.supercluster.replaceLoadedFeatures(data)
     }
-  }, [active, version, latest])
+  }, [active, version, data])
 
   const supercluster = active?.supercluster ?? null
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region
