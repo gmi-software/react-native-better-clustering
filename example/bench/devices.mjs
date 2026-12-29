@@ -72,15 +72,20 @@ export function iosSimulator(udid, appId) {
 
     async start(run, { onMessage, onFailure }) {
       const server = createServer(async (request, response) => {
-        let body = ''
-        for await (const chunk of request.setEncoding('utf8')) {
-          body += chunk
-        }
-        if (request.url === `/${run.id}`) {
-          await onMessage(JSON.parse(body))
-        }
         response.setHeader('Connection', 'close')
-        response.end('ok')
+        try {
+          let body = ''
+          for await (const chunk of request.setEncoding('utf8')) {
+            body += chunk
+          }
+          if (request.url === `/${run.id}`) {
+            await onMessage(JSON.parse(body))
+          }
+          response.end('ok')
+        } catch (error) {
+          onFailure(`a message from the app failed: ${error.message}`)
+          response.destroy()
+        }
       })
       await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
       const collector = `http://127.0.0.1:${server.address().port}`
@@ -145,8 +150,12 @@ export function androidDevice(serial, appId) {
         const match = meminfo.match(new RegExp(`${label}:?\\s+([\\d,]+)`))
         return match == null ? null : Number(match[1].replace(/,/g, '')) * 1024
       }
+      const pssBytes = bytes('TOTAL PSS')
+      if (pssBytes == null) {
+        throw new Error(`no memory of ${appId}: ${meminfo.trim().slice(0, 80)}`)
+      }
       return {
-        pssBytes: bytes('TOTAL PSS'),
+        pssBytes,
         nativeHeapBytes: bytes('Native Heap'),
         javaHeapBytes: bytes('Java Heap'),
       }
@@ -159,7 +168,10 @@ export function androidDevice(serial, appId) {
     async start(run, { onMessage, onFailure }) {
       // From the device's current second on: following the log takes a moment
       // to begin, and the app must not be faster.
-      const since = shell(`date +'%m-%d %H:%M:%S.000'`).trim()
+      const [seconds, since] = shell(`date +'%s|%m-%d %H:%M:%S.000'`)
+        .trim()
+        .split('|')
+      const launchedAt = Number(seconds) * 1000
       const logcat = spawn(
         adb,
         [
@@ -195,30 +207,33 @@ export function androidDevice(serial, appId) {
         if (part == null || part[1] !== run.id) {
           return
         }
-        if (part[2] === '1') {
-          text = ''
-          parts = 0
-        }
-        text += part[4]
         parts += 1
-        if (part[2] !== part[3]) {
-          return
-        }
-        if (parts !== Number(part[3])) {
+        if (Number(part[2]) !== parts) {
           onFailure(`the log lost a part of the app's message`)
           return
         }
-        const message = JSON.parse(text)
-        await onMessage(message)
-        if (message.type === 'phase' && !closing) {
-          shell('input keyevent KEYCODE_BACK')
+        text += part[4]
+        if (part[2] !== part[3]) {
+          return
+        }
+        const complete = text
+        text = ''
+        parts = 0
+        try {
+          const message = JSON.parse(complete)
+          await onMessage(message)
+          if (message.type === 'phase' && !closing) {
+            shell('input keyevent KEYCODE_BACK')
+          }
+        } catch (error) {
+          onFailure(`a message from the app failed: ${error.message}`)
         }
       })
 
       try {
         // With the package, so no other app with this scheme can take the URL.
         shell(
-          `am start -a android.intent.action.VIEW -d 'nitro-map-cluster-example://bench/${encode(run)}' ${appId}`
+          `am start -a android.intent.action.VIEW -d 'nitro-map-cluster-example://bench/${encode({ ...run, launchedAt })}' ${appId}`
         )
       } catch (error) {
         close()

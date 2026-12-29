@@ -17,6 +17,8 @@ export interface HostedRun {
   count: number
   /** iOS: where the host listens. */
   collector?: string
+  /** Android: when the host launched the app, by the device's clock. */
+  launchedAt?: number
 }
 
 /** What the app tells the host, in this order. */
@@ -32,6 +34,11 @@ const BENCHMARKS: Record<string, { scenario: string; libraries: object }> = {
   'hook-flow.yaml': { scenario: 'hook-benchmark', libraries: HOOK_LIBRARIES },
 }
 
+/**
+ * Android keeps the URL that opened the app. When it kills the app in the
+ * background and somebody opens it again, the URL of an old run comes back.
+ */
+const MAX_LAUNCH_AGE_MS = 60_000
 /** The app's own start-up must be over before a run takes its baseline. */
 const LAUNCH_SETTLE_MS = 5000
 /** Between the host's answer and the next phase, for what the answer itself costs. */
@@ -73,6 +80,9 @@ export async function prepareHostedRun(): Promise<string | null> {
     return null
   }
   const run: HostedRun = JSON.parse(decodeURIComponent(config))
+  if (Date.now() - (run.launchedAt ?? Date.now()) > MAX_LAUNCH_AGE_MS) {
+    return null
+  }
   const benchmark = BENCHMARKS[run.flow]
   if (benchmark == null || !Object.hasOwn(benchmark.libraries, run.lib)) {
     const known = Object.keys(benchmark?.libraries ?? BENCHMARKS).join(', ')

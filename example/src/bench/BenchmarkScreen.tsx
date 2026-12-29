@@ -296,6 +296,19 @@ export function BenchmarkScreen() {
         nextRef.current = resolve
       })
     }
+    // Moves the camera and waits until the map reports where it ended. A map
+    // that never does, as with a placeholder Google Maps key, measures nothing.
+    const waitForRegion = async (move: () => void) => {
+      const settled = new Promise<true>((resolve) => {
+        regionWaiterRef.current = () => resolve(true)
+      })
+      move()
+      const reported = await Promise.race([settled, sleep(REGION_TIMEOUT_MS)])
+      regionWaiterRef.current = null
+      if (reported !== true) {
+        throw new Error('the map reported no region after a camera move')
+      }
+    }
     // No mount, unmount or long frame for `QUIET_MS`.
     const waitForQuiet = () =>
       waitUntil(() => {
@@ -391,13 +404,8 @@ export function BenchmarkScreen() {
       for (const { zoom, region } of ZOOM_STEPS) {
         const stepStart = performance.now()
         resetBenchCounters()
-        const settled = new Promise<void>((resolve) => {
-          regionWaiterRef.current = resolve
-        })
-        mapRef.current?.animateToRegion(region, 0)
-        await Promise.race([settled, sleep(REGION_TIMEOUT_MS)])
+        await waitForRegion(() => mapRef.current?.animateToRegion(region, 0))
         const regionMs = performance.now() - stepStart
-        regionWaiterRef.current = null
         await waitForQuiet()
         steps.push({
           zoom,
@@ -422,24 +430,21 @@ export function BenchmarkScreen() {
           largest = cluster
         }
       }
-      if (largest != null) {
-        resetBenchCounters()
-        const pressStart = performance.now()
-        const pointCount = largest.current.properties.point_count
-        const settled = new Promise<void>((resolve) => {
-          regionWaiterRef.current = resolve
-        })
-        largest.current.onPress()
-        await Promise.race([settled, sleep(REGION_TIMEOUT_MS)])
-        const regionMs = performance.now() - pressStart
-        regionWaiterRef.current = null
-        await waitForQuiet()
-        results.press = {
-          pointCount,
-          regionMs: round(regionMs),
-          ...counters(),
-          ...statsSince(pressStart),
-        }
+      if (largest == null) {
+        throw new Error('the map shows no cluster to press')
+      }
+      const pressed = largest.current
+      const pointCount = pressed.properties.point_count
+      resetBenchCounters()
+      const pressStart = performance.now()
+      await waitForRegion(() => pressed.onPress())
+      const pressMs = performance.now() - pressStart
+      await waitForQuiet()
+      results.press = {
+        pointCount,
+        regionMs: round(pressMs),
+        ...counters(),
+        ...statsSince(pressStart),
       }
       await waitForNext('pressed')
 
@@ -447,15 +452,12 @@ export function BenchmarkScreen() {
       // after the start. A late timer sends the newest update due and skips
       // the ones before it, as a feed whose newest position wins would.
       setPhase('live')
-      const settledAtKrakow = new Promise<void>((resolve) => {
-        regionWaiterRef.current = resolve
-      })
-      mapRef.current?.animateToRegion(
-        regionAtZoom(KRAKOW.latitude, KRAKOW.longitude, LIVE_ZOOM),
-        0
+      await waitForRegion(() =>
+        mapRef.current?.animateToRegion(
+          regionAtZoom(KRAKOW.latitude, KRAKOW.longitude, LIVE_ZOOM),
+          0
+        )
       )
-      await Promise.race([settledAtKrakow, sleep(REGION_TIMEOUT_MS)])
-      regionWaiterRef.current = null
       await waitForQuiet()
       liveShown.clear()
       benchBuilds.count = 0
@@ -484,6 +486,9 @@ export function BenchmarkScreen() {
         () => true,
         () => false
       )
+      if (liveShown.size === 0) {
+        throw new Error('the map showed no live update')
+      }
       const liveEnd = liveShown.get(LIVE_UPDATES) ?? performance.now()
       await waitForQuiet()
       // How old what the map showed was, on average over the phase: at each
@@ -515,9 +520,8 @@ export function BenchmarkScreen() {
         updatesSent,
         updatesShown: liveShown.size,
         stalenessMs: round(staleArea / (liveEnd - liveStart)),
-        lagMedianMs:
-          lags.length === 0 ? null : round(lags[Math.floor(lags.length / 2)]),
-        lagMaxMs: lags.length === 0 ? null : round(lags[lags.length - 1]),
+        lagMedianMs: round(lags[Math.floor(lags.length / 2)]),
+        lagMaxMs: round(lags[lags.length - 1]),
         lastUpdateMs: lastShown
           ? round(liveShown.get(LIVE_UPDATES)! - dueAt(LIVE_UPDATES))
           : null,

@@ -71,7 +71,9 @@ node bench/summarize.mjs bench/results/ios.json
 
 `run.mjs` also takes `--libs rnmc,rnbc`, `--counts 10000,50000,100000` and `--app-id`. Runs interleave the libraries and sizes, so drift over the session spreads over every case.
 
-A run that crashes, sends nothing for a minute after the launch, or has no result after 15 minutes is tried once more. A run in which the app reports an error is saved with it, and `summarize.mjs` leaves it out. If any requested run ends without a measurement, `run.mjs` names it and exits with 1; the report still has the others.
+Keep the screen of a phone on and leave it alone during the runs: nothing wakes it, and a press of Back would end a wait early.
+
+A run that crashes, reports an error, sends nothing for a minute after the launch, or has no result after 15 minutes is tried once more. A map that never moves, as with a placeholder Google Maps key, is such an error. When the app reports an error again, the run is saved with it, and `summarize.mjs` leaves it out. If any requested run ends without a measurement, `run.mjs` names it and exits with 1; the report still has the others.
 
 Android needs a real Maps SDK key: with the placeholder in `app.json`, Google Maps draws no markers and ignores camera moves, so the zoom and press phases time out.
 

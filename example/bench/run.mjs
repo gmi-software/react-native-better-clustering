@@ -148,6 +148,13 @@ for (let run = 1; run <= args.runs; run += 1) {
           // A fresh process for each run.
           device.stop()
           current.result = await measure(current)
+          const { error, count: measuredCount } = current.result ?? {}
+          if (error == null && measuredCount !== count) {
+            throw new Error(`the app sent a result for ${measuredCount} points`)
+          }
+          if (error != null && attempt === 1) {
+            throw new Error(`the app: ${error}`)
+          }
         } catch (error) {
           console.log(
             `${name}: attempt ${attempt} failed in ${seconds()}s: ${error.message}`
@@ -170,9 +177,9 @@ for (let run = 1; run <= args.runs; run += 1) {
     }
   }
 }
-if (report.runs.length > 0) {
-  console.log(`Wrote ${out}`)
-}
+console.log(
+  report.runs.length > 0 ? `Wrote ${out}` : `Nothing to write to ${out}`
+)
 if (missing.length > 0) {
   console.error(`No measurement for: ${missing.join('; ')}`)
   process.exitCode = 1
