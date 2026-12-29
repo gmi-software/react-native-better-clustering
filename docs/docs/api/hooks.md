@@ -145,9 +145,11 @@ export function Markers({ points, dimensions, region }: MarkersProps) {
   const [clusters, supercluster] = useClusterer(points, dimensions, region)
 
   return clusters.map((feature) => {
-    let key = `point-${feature.properties?.id}`
+    let key: string
 
-    if (isClusterFeature(feature)) {
+    if (!isClusterFeature(feature)) {
+      key = `point-${feature.properties?.id}`
+    } else {
       const { cluster_id } = feature.properties
       const [firstPoint] = supercluster.isLoaded
         ? supercluster.getLeaves(cluster_id, 1)
