@@ -358,6 +358,29 @@ describe('MapView spiderfy', () => {
     expect(positions.size).toBeGreaterThan(1)
   })
 
+  it('spreads the markers of every cluster on screen, not only the first', async () => {
+    const first = SAME_SPOT.slice(0, 3)
+    const second = SAME_SPOT.slice(0, 4).map((point, i) => ({
+      ...point,
+      id: `other${i}`,
+      // About 100 pt east at this zoom.
+      longitude: point.longitude + 0.000017,
+    }))
+    const { container } = render(
+      <Map
+        points={[...first, ...second]}
+        initialRegion={regionAt(CENTER, SPIDER_ZOOM)}
+      />
+    )
+    await flush()
+
+    expect(clusterLabels(container)).toEqual([])
+    expect(renderedMarkerIds(container).sort()).toEqual(
+      [...first, ...second].map((point) => point.id).sort()
+    )
+    expect(polylineCount(container)).toBe(7)
+  })
+
   it('keeps the cluster when spiralEnabled is false', async () => {
     const { container } = render(
       <Map

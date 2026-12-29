@@ -91,7 +91,7 @@ are supported, plus:
 | `tracksViewChanges` | `false` | Forwarded to default cluster markers |
 | `edgePadding` | 50px each side | Padding for `fitToCoordinates` on cluster press, and the room `clusterPressZoom` `'split'` keeps around the markers |
 | `preserveClusterPressBehavior` | `false` | Skip auto `fitToCoordinates` on cluster press |
-| `clusterPressZoom` | `'fit'` | How far a cluster press zooms in: `'fit'` fits the markers, which zooms all the way in for markers close together; `'split'` zooms in only until the cluster splits, and fits when that would not zoom past the split or the cluster does not split by `maxZoom`. Ignored with `preserveClusterPressBehavior` and for clusters that spiderfy |
+| `clusterPressZoom` (1.3.0+) | `'fit'` | How far a cluster press zooms in: `'fit'` fits the markers, which zooms all the way in for markers close together; `'split'` zooms in only until the cluster splits, and fits when that would not zoom past the split or the cluster does not split by `maxZoom`. Ignored with `preserveClusterPressBehavior` and for clusters that spiderfy |
 | `selectedClusterId` | None | Highlight a cluster by id |
 | `selectedClusterColor` | `#FF5722` | Color when cluster is selected |
 | `width` / `height` | window size | Seed map dimensions before `onLayout` |
@@ -197,8 +197,11 @@ passes it on to a `Marker` with `MapMarkerProps & { cluster?: boolean }`.
 
 ## Live updates
 
-Moving, adding or removing a clustered marker rebuilds the whole native
-index on a background thread; the index is never patched. The map keeps
+Moving, adding or removing a clustered marker builds a new native index on a
+background thread. When a few markers changed, it is built from the previous
+index, and only the clustering around those markers is done again; see
+[Live updates](./engine.md#live-updates) of the engine for when it is built from
+scratch instead, for example with `minPoints` above 2. The map keeps
 showing the previous markers until the new index has loaded. Builds run one at
 a time: markers that change during a build are built once it has loaded, from
 the newest children, so markers that move faster than a build loads update on
@@ -209,7 +212,7 @@ Any change to the children, even to a marker that does not cluster, makes
 the index needs rebuilding. An array of markers it has read before, at the same
 place among the children, costs a comparison of its elements rather than a read
 of each marker. A rebuild then also packs every clustered marker for the native
-build, whose time grows with their number. To keep live updates cheap:
+build, which takes longer the more markers there are. To keep live updates cheap:
 
 - Create the elements of markers that do not move once (with `useMemo`), and
   pass them as a child of their own (`{staticMarkers}`) rather than spread into
@@ -248,6 +251,9 @@ const renderCluster = (cluster: RenderClusterProps) => {
   {/* markers */}
 </MapView>
 ```
+
+Return `null` to hide a cluster. Its markers stay hidden too, until the cluster
+splits or [spiderfies](#markers-at-the-same-location).
 
 Cluster features include `properties.point_count`,
 `properties.point_count_abbreviated`, and
