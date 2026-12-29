@@ -15,19 +15,25 @@ const BUBBLE_BORDER_WIDTH = 2.5
 const HALO_SCALE = 1.18
 const SHADOW_PADDING = 6
 
-/** How far the system text size may enlarge the count; the bubble stays as is. */
-const MAX_TEXT_SCALE = 1.3
+/**
+ * How far the system text size may enlarge a count of one or two characters.
+ * The bubble keeps its size. This leaves room for a font wider than the
+ * system's, such as a `clusterFontFamily`.
+ */
+const MAX_TEXT_SCALE = 1.65
 
 /**
  * The labels too wide for {@linkcode MAX_TEXT_SCALE}, with every digit written
- * as 0. Each scale is the largest one, in steps of 0.05, that keeps the label
- * inside the coloured circle in San Francisco's heaviest weight, so Bold Text
- * fits too. Roboto is narrower. `adjustsFontSizeToFit` is no substitute: Android
- * fits a text once, and may do so to the frame of the bubble's old count.
+ * as 0. Each scale keeps the label inside the coloured circle in San
+ * Francisco's heaviest weight, so Bold Text fits too. Roboto is narrower.
+ * `adjustsFontSizeToFit` is no substitute: Android fits a text once, and may do
+ * so to the frame of the bubble's old count.
  */
 const WIDE_LABELS: Partial<
   Record<string, { maxScale: number; fontSize?: number }>
 > = {
+  '000': { maxScale: 1.3 },
+  '00k': { maxScale: 1.3 },
   '0.0k': { maxScale: 1.15 },
   '000k': { maxScale: 1 },
   '0.0M': { maxScale: 1.05 },

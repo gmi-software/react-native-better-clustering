@@ -274,9 +274,11 @@ role to its `Marker`. The label is `Cluster of N markers`, or what
 </MapView>
 ```
 
-The count in a default bubble grows with the system text size, up to 1.3 times.
-Long counts such as `6.8k` or `889k` grow less or not at all, because the bubble
-keeps its size. With a wide `clusterFontFamily`, a long count can end in "…".
+The count in a default bubble grows with the system text size. It has a limit
+(1.3.0+), because the bubble keeps its size: `5` and `88` grow up to 1.65 times,
+`128` up to 1.3 times, and `889k` does not grow. In a wide font
+(`clusterFontFamily`, or a system font the user chose), a long count can end in
+"…". In 1.2.0 the text has no limit, and a long count wraps and loses its end.
 
 Screen readers do not announce the label yet. `react-native-maps` (up to 1.29)
 does not pass a `Marker`'s `accessibilityLabel` or `accessibilityRole` to the
