@@ -133,6 +133,10 @@ index.load(places) // Feature<Point, Place>[]
 index.getLeaves(clusterId) // PointFeature<Place, number[]>[]
 ```
 
+If the type error for a `Clusterer` is long, name all three types:
+`<Clusterer<Place, object, number[]>>`. The error is then short and names the
+prop that is missing or wrong.
+
 If your `tsconfig.json` sets `exactOptionalPropertyTypes`, which is not part of
 `strict`, a `Feature<Point, P>[]` is still a type error. The `id` of a `Feature`
 can be `undefined`, and that of a `PointFeature` cannot.
@@ -154,9 +158,19 @@ const [features] = useClusterer<Place, { total: number }>(places, size, region, 
 TypeScript does not compare this type with your `clusterProperties`, so keep the
 two in step. The values are always numbers.
 
-When you name these types and your coordinates are pairs, name the pair as the
-third type to get pairs back: `useClusterer<Place, { total: number }, [number, number]>`.
-Without it they can come back typed as `number[]`.
+If your coordinates are typed as pairs, naming two types can lose that. With an
+`interface` or a readonly array they come back as `number[]`. To get pairs back,
+name the third type too:
+`useClusterer<Place, { total: number }, [number, number]>`. For pairs that are
+`readonly`, the third type is required: `readonly [number, number]`.
+
+Name these types also when you write the type of the result of `useClusterer`, or
+of the `renderItem` parameter: `<Clusterer<Place, { total: number }>>`. TypeScript
+does not read the fields of a cluster from there.
+
+Let TypeScript infer the type of `isClusterFeature`. In 1.3.0+, a type that you
+write, as in `isClusterFeature<Place>(feature)`, is not checked. Clusters of two indexes with
+different fields need a call for each index.
 
 Without the second type:
 

@@ -56,6 +56,10 @@ export function coordsToGeoJSONFeature<P extends object>(
 /**
  * Type guard for {@linkcode ClusterFeature}.
  *
+ * Let TypeScript infer `C`. A type that you write is not checked against the
+ * feature. Clusters of two indexes with different fields need a call for each
+ * index, because one call gives all of them the same `C`.
+ *
  * @see {@linkcode ClusterProperties.cluster}
  */
 export function isClusterFeature<C = AnyProps>(

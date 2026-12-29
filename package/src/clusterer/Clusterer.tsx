@@ -1,7 +1,7 @@
 import React, { useMemo, type ReactElement } from 'react'
 
-// From the public entry, not '../geojson/types': an app's compiler can then name these
-// types when it writes a declaration file.
+// Types come from the public entries: an app's compiler can then name them when
+// it writes a declaration file.
 import type {
   AnyProps,
   ClusterFeature,
@@ -11,8 +11,7 @@ import type {
 } from '../geojson'
 import { useClusterer } from '../hooks/useClusterer'
 import type { MapRegion } from '../types'
-import type { SuperclusterOptions } from '../engine/types'
-import type { MapDimensions } from '../engine/geometry'
+import type { MapDimensions, SuperclusterOptions } from '../engine'
 
 /**
  * Props for {@linkcode Clusterer} with any GeoJSON points. The type parameters
@@ -36,9 +35,18 @@ export interface ClustererInputProps<
   mapDimensions: MapDimensions
   /** Optional {@linkcode SuperclusterOptions}. */
   options?: SuperclusterOptions
-  /** Render function invoked for each visible point or cluster. */
+  /**
+   * Render function invoked for each visible point or cluster. When you write
+   * the type of its parameter and clusters have fields, name them on the
+   * component: `<Clusterer<Place, { total: number }>>`.
+   */
+  // `[C][…]` is `C`, but TypeScript does not infer `C` from it. Otherwise a
+  // parameter written as a point would give clusters the fields of a point.
+  // `NoInfer` does the same, but needs TypeScript 5.4.
   renderItem: (
-    feature: PointFeature<P, Coordinates> | ClusterFeature<C>
+    feature:
+      | PointFeature<P, Coordinates>
+      | ClusterFeature<[C][C extends unknown ? 0 : never]>
   ) => ReactElement
   /**
    * Called when the native index fails to build. Without it, the error is

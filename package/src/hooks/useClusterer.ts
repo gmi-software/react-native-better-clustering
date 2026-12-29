@@ -76,8 +76,13 @@ export function useClusterer<
   region: MapRegion,
   options?: UseClustererOptions
 ): [
-  Array<PointFeature<P, Coordinates> | ClusterFeature<C>>,
-  Supercluster<P, C, Coordinates>,
+  // `[C][…]` is `C`, but TypeScript does not infer `C` from it. Otherwise a type
+  // written for the result could say that every item is a point.
+  Array<
+    | PointFeature<P, Coordinates>
+    | ClusterFeature<[C][C extends unknown ? 0 : never]>
+  >,
+  Supercluster<P, [C][C extends unknown ? 0 : never], Coordinates>,
 ]
 /**
  * {@linkcode useClusterer} as 1.2.0 declared it. Keep it last: TypeScript reads

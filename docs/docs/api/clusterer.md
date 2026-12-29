@@ -48,5 +48,13 @@ Maps visible clustered features to React elements via `renderItem`.
 | `renderItem` | `(feature) => ReactElement` | Render each visible point or cluster |
 | `onError` | `(error) => void` | Called when the native index fails to build; without it the error is thrown during render (see [`useClusterer`](./hooks.md)) |
 
+In 1.3.0+, when `data` is [your own GeoJSON](./types.md#your-own-geojson),
+TypeScript knows only the
+[fields that every cluster has](./types.md#fields-of-a-cluster). If
+`clusterProperties` adds a field that you read in `renderItem`, name it on the
+component. For `clusterProperties: [{ source: 'id', reduce: 'min' }]` write
+`<Clusterer<Place, { id: number }> … />`, where `Place` is the type of your points'
+properties.
+
 Thin adapter over `useClusterer`, with the same lifecycle, defaults, and performance
 notes apply. For full control, use the hook directly.

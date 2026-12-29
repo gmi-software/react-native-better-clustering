@@ -191,7 +191,7 @@
       "onError": "onError?: (error: Error) => void",
       "options": "options?: SuperclusterOptions",
       "region": "region: MapRegion",
-      "renderItem": "renderItem: (feature: PointFeature<P, Coordinates> | ClusterFeature<C>) => ReactElement"
+      "renderItem": "renderItem: (feature: PointFeature<P, Coordinates> | ClusterFeature<[ C ][C extends unknown ? 0 : never]>) => ReactElement"
     },
     "ClustererProps": {
       "": "interface ClustererProps<P extends AnyProps = AnyProps, C extends object = P> extends ClustererInputProps<P, C, [ number, number ]>",
@@ -328,6 +328,6 @@
     "regionToBBox": "function regionToBBox(region: MapRegion): BBox",
     "sortPointsByDistance": "function sortPointsByDistance<T extends GeoCoordinate>(points: T[], origin: GeoCoordinate): Array<PointWithDistance & T>",
     "stabilizeClusterFeatures": "function stabilizeClusterFeatures<F extends PointOrClusterFeature<PointProps, object, PointCoordinates>>(previous: F[], next: F[], keyOf?: (feature: F) => string | number): F[]; function stabilizeClusterFeatures<P extends AnyProps>(previous: Array<PointOrClusterFeature<P>>, next: Array<PointOrClusterFeature<P>>, keyOf?: (feature: PointOrClusterFeature<P>) => string | number): Array<PointOrClusterFeature<P>>",
-    "useClusterer": "function useClusterer<P extends AnyProps = AnyProps, C extends object = P>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<C>>, Supercluster<P, C> ]; function useClusterer<P extends PointProps, C extends object = object, Coordinates extends PointCoordinates = number[]>(data: ReadonlyArray<PointFeature<P, Coordinates>>, mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P, Coordinates> | ClusterFeature<C>>, Supercluster<P, C, Coordinates> ]; function useClusterer<P extends AnyProps = AnyProps>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<P>>, Supercluster<P> ]"
+    "useClusterer": "function useClusterer<P extends AnyProps = AnyProps, C extends object = P>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<C>>, Supercluster<P, C> ]; function useClusterer<P extends PointProps, C extends object = object, Coordinates extends PointCoordinates = number[]>(data: ReadonlyArray<PointFeature<P, Coordinates>>, mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P, Coordinates> | ClusterFeature<[ C ][C extends unknown ? 0 : never]>>, Supercluster<P, [ C ][C extends unknown ? 0 : never], Coordinates> ]; function useClusterer<P extends AnyProps = AnyProps>(data: PointFeature<P>[], mapDimensions: MapDimensions, region: MapRegion, options?: UseClustererOptions): [ Array<PointFeature<P> | ClusterFeature<P>>, Supercluster<P> ]"
   }
 }

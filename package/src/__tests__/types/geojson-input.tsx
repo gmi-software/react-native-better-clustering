@@ -17,7 +17,11 @@ import React, { useRef } from 'react'
 import type RNMapView from 'react-native-maps'
 
 import DefaultMapView, { MapView } from '../..'
-import { Clusterer } from '../../clusterer'
+import {
+  Clusterer,
+  type ClustererInputProps,
+  type ClustererProps,
+} from '../../clusterer'
 import CompatDefault, { MapView as CompatMapView } from '../../compat'
 import { Supercluster, type MapDimensions } from '../../engine'
 import {
@@ -27,6 +31,7 @@ import {
   type ClusterProperties,
   type PointCoordinates,
   type PointFeature,
+  type PointOrClusterFeature,
   type PointProps,
 } from '../../geojson'
 import {
@@ -106,7 +111,6 @@ export function GeoJSONFeatures() {
       void item.properties.price
     } else {
       same<Equal<typeof item, PlaceFeature>>()
-      void isClusterFeature<Place>(item)
       // @ts-expect-error The array can hold an altitude, so it is not a pair.
       const pair: [number, number] = item.geometry.coordinates
       const altitude: number | undefined = item.geometry.coordinates[2]
@@ -391,6 +395,97 @@ export const Clusterers = () => (
     />
   </>
 )
+
+// `renderItem` gets clusters too. The type of its parameter must not decide what
+// a cluster holds: only the second type parameter does.
+const renderPoint = (item: PlaceFeature) => <>{item.properties.price}</>
+const renderClaim = (item: PlaceFeature | ClusterFeature<Place>) => (
+  <>{item.properties.price}</>
+)
+const renderTotals = (item: PlaceFeature | ClusterFeature<Totals>) => (
+  <>{isClusterFeature(item) ? item.properties.total : item.properties.price}</>
+)
+const renderPair = (item: PointOrClusterFeature<Place>) => (
+  <>{item.properties.price}</>
+)
+const map = { region, mapDimensions: size }
+export const WrittenParameters = () => (
+  <>
+    {/* @ts-expect-error A cluster is not a point. */}
+    <Clusterer {...map} data={features} renderItem={renderPoint} />
+    {/* @ts-expect-error A cluster has no field of a point. */}
+    <Clusterer {...map} data={features} renderItem={renderClaim} />
+    {/* @ts-expect-error The same for coordinates that are a pair. */}
+    <Clusterer {...map} data={points} renderItem={renderPair} />
+    {/* @ts-expect-error The component has to name `Totals`. */}
+    <Clusterer {...map} data={features} renderItem={renderTotals} />
+    <Clusterer<Place, Totals>
+      {...map}
+      data={features}
+      renderItem={renderTotals}
+    />
+  </>
+)
+
+// The same for a type written for a result: it must not decide what a cluster
+// holds, or a list of points could hold clusters.
+export function useOnlyPoints(): [PlaceFeature[], unknown] {
+  // @ts-expect-error The hook returns clusters too.
+  return useClusterer(features, size, region)
+}
+export function useClaim(): [unknown, Supercluster<Place, Place, number[]>] {
+  // @ts-expect-error The index says that a cluster has the fields of a point.
+  return useClusterer(features, size, region)
+}
+export function WrittenResults() {
+  // @ts-expect-error The hook returns clusters too.
+  const only: [PlaceFeature[], unknown] = useClusterer(features, size, region)
+  // @ts-expect-error A cluster has no field of a point.
+  const claimed: [Array<PlaceFeature | ClusterFeature<Place>>, unknown] =
+    useClusterer(features, size, region)
+  // @ts-expect-error The same for an index.
+  const index: Supercluster<Place> = new Supercluster()
+  // @ts-expect-error And for a ref.
+  const ref = useRef<Supercluster<Place>>(new Supercluster())
+  return [only, claimed, index, ref]
+}
+
+/** `C` with the points that 1.2.0 accepted: the coordinates stay a pair. */
+export function TypedClusterer(props: ClustererProps<TypedPlace, Totals>) {
+  return (
+    <Clusterer<TypedPlace, Totals>
+      {...props}
+      renderItem={(item) => {
+        same<
+          Equal<typeof item, PointFeature<TypedPlace> | ClusterFeature<Totals>>
+        >()
+        return props.renderItem(item)
+      }}
+    />
+  )
+}
+/** A wrapper that keeps every type parameter open. */
+export function WrappedClusterer<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+>({
+  renderCluster,
+  renderPlace,
+  ...props
+}: Omit<ClustererInputProps<P, C, Coordinates>, 'renderItem'> & {
+  renderCluster: (cluster: ClusterFeature<C>) => React.ReactElement
+  renderPlace: (point: PointFeature<P, Coordinates>) => React.ReactElement
+}) {
+  return (
+    <Clusterer<P, C, Coordinates>
+      {...props}
+      renderItem={(item) =>
+        isClusterFeature(item) ? renderCluster(item) : renderPlace(item)
+      }
+    />
+  )
+}
 
 // The names of the component are also the type of its ref.
 export function Refs() {
