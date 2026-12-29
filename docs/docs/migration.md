@@ -42,6 +42,7 @@ a rebuild of the app (a development build with Expo, not Expo Go). See
 | Cluster press | Fits the map to every marker in the cluster | Fits the map to the cluster's bounds: the same region, without reading every marker unless you pass `onClusterPress` |
 | `superClusterRef` | A [supercluster](https://github.com/mapbox/supercluster) instance, rebuilt on the JS thread whenever the children change | A [`Supercluster`](./api/engine.md#supercluster) on the native engine, built in the background (see [below](#superclusterref)) |
 | Build failures | No `onError` prop | A failed native build, or an invalid clustering prop, is thrown during render, unless you pass `onError` |
+| `ref` in TypeScript | Typed as the clustering component, which has no map methods: `ref.current.animateToRegion` does not type-check | The `react-native-maps` `MapView` it renders. Type the ref as that, `useRef<RNMapView>(null)` with `import type RNMapView from 'react-native-maps'`. This package's `MapView` is a component, not a class, so `useRef<MapView>()` does not type-check |
 | `<Marker cluster={false}>` in TypeScript | Does not type-check: no type declares `cluster` | Type-checks (see [Per-marker opt-out](./api/mapview.md#per-marker-opt-out)). A `@ts-expect-error` you added for it now fails as unused: remove it |
 
 `MapView` also adds props react-native-map-clustering does not have, such as
@@ -89,10 +90,11 @@ Whenever `current` is not `null`, it is loaded and ready to query.
 
 ## Known fixes over react-native-map-clustering
 
-| Issue | Status |
+| Issue in 4.0.0 | Here |
 |-------|--------|
-| Crash on `NaN` zoom ([#294](https://github.com/tomekvenits/react-native-map-clustering/issues/294)) | Guarded |
-| `Map size can't be 0` on Android ([#285](https://github.com/tomekvenits/react-native-map-clustering/issues/285)) | Layout-aware |
-| `maxZoom` / `spiralEnabled` ignored ([#274](https://github.com/tomekvenits/react-native-map-clustering/issues/274), [#275](https://github.com/tomekvenits/react-native-map-clustering/issues/275)) | Implemented |
-| Unstable clusters on zoom ([#255](https://github.com/tomekvenits/react-native-map-clustering/issues/255)) | Stable references |
-| Per-marker `cluster={false}` ([#297](https://github.com/tomekvenits/react-native-map-clustering/issues/297)) | Supported |
+| Crash on a `NaN` zoom ([#294](https://github.com/tomekvenits/react-native-map-clustering/issues/294), [#212](https://github.com/tomekvenits/react-native-map-clustering/issues/212), [#225](https://github.com/tomekvenits/react-native-map-clustering/issues/225)) | A region without finite numbers returns no clusters |
+| App freezes on iOS with a `Modal` ([#257](https://github.com/tomekvenits/react-native-map-clustering/issues/257)) | No `LayoutAnimation` on region changes |
+| Markers of every spiderfied cluster after the first go missing ([#301](https://github.com/tomekvenits/react-native-map-clustering/issues/301)) | Each cluster spreads its own markers |
+| Wrong markers for one render after children change ([#300](https://github.com/tomekvenits/react-native-map-clustering/issues/300)) | Previous markers stay until the new index has loaded |
+| Cluster bubbles remount at each zoom step that changes their markers | A bubble keeps its key while it gains or loses markers |
+| Map ref without map methods, `any`-typed `renderCluster` and `onClusterPress` in TypeScript ([#217](https://github.com/tomekvenits/react-native-map-clustering/issues/217), [#218](https://github.com/tomekvenits/react-native-map-clustering/issues/218), [#203](https://github.com/tomekvenits/react-native-map-clustering/issues/203)) | Typed |

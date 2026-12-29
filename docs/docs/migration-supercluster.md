@@ -180,7 +180,8 @@ built five indexes. Passing every supercluster option (`minZoom`, `maxZoom`,
 
 From the [hook benchmark](./performance.md#the-hook-benchmark): both hooks
 with the same points and options and no map, in a Release build on the iOS
-Simulator, medians of 3 runs. use-supercluster gets the region's bbox and
+Simulator (iPhone 17 Pro, Apple M5 Pro), medians of 3 runs. This package was
+between 1.1.0 and 1.2.0. use-supercluster gets the region's bbox and
 `Math.log2(360 / longitudeDelta)` as its zoom.
 
 | | Library | 10,000 points | 50,000 | 100,000 |
@@ -196,5 +197,5 @@ Simulator, medians of 3 runs. use-supercluster gets the region's bbox and
 
 A re-render with the same props costs both hooks under a millisecond. While a
 new index builds, `useClusterer` keeps returning the previous clusters. A
-simulator runs on the Mac's CPU, faster than a phone: compare the libraries,
-not the absolute times.
+simulator runs on the Mac's CPU: neither the times nor the ratios between the
+libraries carry over to a phone.

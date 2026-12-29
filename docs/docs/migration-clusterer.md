@@ -165,7 +165,8 @@ matters, and use `supercluster.isLoaded` before calling query methods yourself.
 
 From the [hook benchmark](./performance.md#the-hook-benchmark): both hooks with
 react-native-clusterer's default options, the same points and no map, in a
-Release build on the iOS Simulator, medians of 3 runs.
+Release build on the iOS Simulator (iPhone 17 Pro, Apple M5 Pro), medians of 3
+runs. This package was between 1.1.0 and 1.2.0.
 
 | | Library | 10,000 points | 50,000 | 100,000 |
 |---|---|---|---|---|
@@ -180,8 +181,8 @@ Release build on the iOS Simulator, medians of 3 runs.
 | Index builds over 10 re-renders and 10 pans | react-native-clusterer 5.0.2 | 30 | 30 | 30 |
 | | **This package** | **0** | **0** | **0** |
 
-A simulator runs on the Mac's CPU, faster than a phone: compare the libraries,
-not the absolute times.
+A simulator runs on the Mac's CPU: neither the times nor the ratios between the
+libraries carry over to a phone.
 
 ## Other differences
 
