@@ -124,6 +124,8 @@ IOS_DEVICE="iPhone 17 Pro" bun run e2e:ios
 ANDROID_SERIAL=emulator-5554 bun run e2e:android
 ```
 
+Start one run per platform at a time, even with two simulators: the runner's sessions are shared by the whole computer, so a second iOS run breaks the first.
+
 With the placeholder Maps key, the Android map reports no region and its camera never moves. That is not a bug in the library. The tests that move the map fail there, unless you say that the build has the placeholder; then they are skipped and the report says why:
 
 ```bash
