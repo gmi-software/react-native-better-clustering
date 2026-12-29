@@ -68,10 +68,13 @@ const REQUIRED = [
   'android/CMakeLists.txt',
   'android/build.gradle',
   'android/gradle.properties',
+  // No build file names these two.
+  'android/src/main/AndroidManifest.xml',
+  'android/src/main/java/com/margelo/nitro/nitromapcluster/NitroMapClusterPackage.kt',
 ]
 
-// Apps need every file in these folders, except the ones DENIED names. Nothing
-// else would notice a missing Kotlin file, which no build file names.
+// Apps need every file in these folders, except the ones DENIED names. This
+// compares with the disk, so it finds new files, but not deleted ones.
 const WHOLE_FOLDERS = ['src', 'android/src', 'nitrogen/generated']
 
 // What each condition of a code entry must lead to.
@@ -196,8 +199,12 @@ function checkSameModule(label, modules) {
 
 function checkEntry(subpath, entry) {
   const label = `exports["${subpath}"]`
-  if (typeof entry === 'string' && entry.endsWith('.json')) {
+  // The root must be code: tools that read `exports` load the library from it.
+  if (subpath !== '.' && typeof entry === 'string' && entry.endsWith('.json')) {
     moduleOf(label, null, entry)
+    if (subpath === './package.json' && entry !== subpath) {
+      problems.push(`${label}: must lead to ${subpath}, not ${entry}`)
+    }
     return null
   }
   const targets =
