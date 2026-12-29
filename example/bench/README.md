@@ -75,7 +75,7 @@ Keep the screen of a phone on and leave it alone during the runs: nothing wakes 
 
 A run that crashes, reports an error, sends nothing for a minute after the launch, or has no result after 15 minutes is tried once more. A map that never moves, as with a placeholder Google Maps key, is such an error. When the app reports an error again, the run is saved with it, and `summarize.mjs` leaves it out. If any requested run ends without a measurement, `run.mjs` names it and exits with 1; the report still has the others.
 
-Android needs a real Maps SDK key: with the placeholder in `app.json`, Google Maps draws no markers and ignores camera moves, so the zoom and press phases time out.
+Android needs a real Maps SDK key: with the placeholder in `app.json`, Google Maps draws no markers and ignores camera moves, so a run of the map benchmark fails at the first camera move.
 
 An Android emulator slows down within a few runs in a row, every phase with it. Cold-boot it before each run (`--counts` and `--libs` with one value each, `--runs 1`), as the [29 October results](results/android-emulator-2026-10-29/README.md) did, and give each run its own `--out`: `summarize.mjs` takes them all. A phone does not slow down that way: the [2 November results](results/android-phone-2026-11-02/README.md) ran 27 runs in a row with only a pause between them.
 

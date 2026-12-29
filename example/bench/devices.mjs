@@ -150,7 +150,8 @@ export function androidDevice(serial, appId) {
         const match = meminfo.match(new RegExp(`${label}:?\\s+([\\d,]+)`))
         return match == null ? null : Number(match[1].replace(/,/g, '')) * 1024
       }
-      const pssBytes = bytes('TOTAL PSS')
+      // Android 10 and older print `TOTAL:`.
+      const pssBytes = bytes('TOTAL PSS') ?? bytes('TOTAL:')
       if (pssBytes == null) {
         throw new Error(`no memory of ${appId}: ${meminfo.trim().slice(0, 80)}`)
       }
