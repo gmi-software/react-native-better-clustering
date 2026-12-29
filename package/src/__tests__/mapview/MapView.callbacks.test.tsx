@@ -13,7 +13,14 @@ import type { Region } from 'react-native-maps'
 
 import type { GeoJSONFeature } from '../../geojson/types'
 
-import { CENTER, CITY_ZOOM, GROUP, SINGLES, type TestPoint } from './fixtures'
+import {
+  CENTER,
+  CITY_ZOOM,
+  GROUP,
+  SAME_SPOT,
+  SINGLES,
+  type TestPoint,
+} from './fixtures'
 import {
   Marker,
   clusterLabels,
@@ -112,6 +119,60 @@ describe('MapView region updates', () => {
 
     expect(clusterLabels(container)).toEqual([])
     expect(renderedMarkerIds(container)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4'])
+  })
+
+  it('keeps clusters and markers when Android reports a region across the antimeridian', async () => {
+    const { latitude } = CENTER
+    const points: TestPoint[] = [
+      ...GROUP.map((point, i) => ({ ...point, longitude: 179.999 + i * 1e-4 })),
+      { id: 'west', latitude, longitude: 179.99 },
+      { id: 'east', latitude, longitude: -179.99 },
+    ]
+    const region = regionAt({ ...CENTER, longitude: 180 }, CITY_ZOOM)
+    const { container } = render(<Map points={points} initialRegion={region} />)
+    await flush()
+    expect(renderedMarkerIds(container)).toEqual(['east', 'west'])
+    expect(clusterLabels(container)).toEqual(['5'])
+
+    // react-native-maps subtracts the west edge from the east one there.
+    await settleRegion({
+      ...region,
+      longitudeDelta: region.longitudeDelta - 360,
+    })
+
+    expect(renderedMarkerIds(container)).toEqual(['east', 'west'])
+    expect(clusterLabels(container)).toEqual(['5'])
+  })
+
+  it('spreads co-located markers in a region across the antimeridian on Android', async () => {
+    const center = { ...CENTER, longitude: 179.9999 }
+    const points = SAME_SPOT.map((point) => ({ ...point, ...center }))
+    const region = regionAt(center, 20)
+    const { container } = render(<Map points={points} initialRegion={region} />)
+    await flush()
+
+    await settleRegion({
+      ...region,
+      longitudeDelta: region.longitudeDelta - 360,
+    })
+
+    expect(renderedMarkerIds(container)).toEqual(
+      points.map((point) => point.id).sort()
+    )
+    expect(clusterLabels(container)).toEqual([])
+  })
+
+  it('shows nothing for a region that spans less than nothing', async () => {
+    const { container } = render(<Map />)
+    await flush()
+
+    await settleRegion({
+      ...regionAt(CENTER, CITY_ZOOM),
+      longitudeDelta: -400,
+    })
+
+    expect(renderedMarkerIds(container)).toEqual([])
+    expect(clusterLabels(container)).toEqual([])
   })
 
   it('re-clusters during a gesture, throttled to clusterUpdateIntervalMs', async () => {

@@ -36,7 +36,11 @@ import {
   DEFAULT_MIN_ZOOM,
   GEO_VIEWPORT_TILE_SIZE,
 } from '../engine/defaults'
-import { cameraZoomFromRegion, clusterZoomFromRegion } from '../engine/geometry'
+import {
+  cameraZoomFromRegion,
+  clusterZoomFromRegion,
+  longitudeSpan,
+} from '../engine/geometry'
 import {
   useClusterIndex,
   type ClusterIndexOptions,
@@ -385,7 +389,7 @@ function toMapRegion(region?: Region): MapRegion {
     latitude: region.latitude,
     longitude: region.longitude,
     latitudeDelta: region.latitudeDelta,
-    longitudeDelta: region.longitudeDelta,
+    longitudeDelta: longitudeSpan(region.longitudeDelta),
   }
 }
 

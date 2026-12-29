@@ -61,6 +61,33 @@ describe('cameraZoomFromRegion', () => {
   })
 })
 
+describe('a region across the antimeridian, as Android reports it', () => {
+  const unwrapped: MapRegion = {
+    latitude: -17.5,
+    longitude: 180,
+    latitudeDelta: 4.5,
+    longitudeDelta: 3,
+  }
+  // The east edge (-178.5) minus the west one (178.5).
+  const reported: MapRegion = { ...unwrapped, longitudeDelta: -357 }
+
+  it('is valid, unless it spans nothing or less than nothing', () => {
+    expect(isValidRegion(reported)).toBe(true)
+    expect(isValidRegion({ ...reported, longitudeDelta: -360 })).toBe(false)
+    expect(isValidRegion({ ...reported, longitudeDelta: -400 })).toBe(false)
+  })
+
+  it('gives the bbox and both zooms of the span on screen', () => {
+    expect(regionToBBox(reported)).toEqual(regionToBBox(unwrapped))
+    expect(cameraZoomFromRegion(reported, MAP_DIMENSIONS)).toBe(
+      cameraZoomFromRegion(unwrapped, MAP_DIMENSIONS)
+    )
+    const zoom = clusterZoomFromRegion(reported, MAP_DIMENSIONS)
+    expect(zoom).toBe(clusterZoomFromRegion(unwrapped, MAP_DIMENSIONS))
+    expect(zoom).toBeGreaterThan(MIN_ZOOM)
+  })
+})
+
 describe('bboxToCameraZoom', () => {
   it('returns the fractional zoom the longitude span fits at', () => {
     const longitudeDelta = (360 * 400) / (256 * 2 ** 14.6)
