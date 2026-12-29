@@ -193,6 +193,7 @@ const SUITES = {
 
 const groups = new Map()
 const devices = new Set()
+const drivers = new Map()
 for (const file of files) {
   const report = JSON.parse(readFileSync(file, 'utf8'))
   // Reports from before run.mjs recorded the flow ran flow.yaml.
@@ -202,6 +203,7 @@ for (const file of files) {
     throw new Error(`${file}: no summary for flow ${flow}`)
   }
   devices.add(JSON.stringify(report.device))
+  drivers.set(flow, (drivers.get(flow) ?? new Set()).add(report.driver))
   for (const run of report.runs) {
     if (run.result?.error != null) {
       continue
@@ -234,6 +236,13 @@ const summary = []
 for (const rows of summaries.values()) {
   rows.sort((a, b) => a.count - b.count || a.library.localeCompare(b.library))
   summary.push(...rows)
+}
+
+// Maestro read the screen during the phases; the app drives itself since.
+if ([...drivers.values()].some((used) => used.size > 1)) {
+  console.warn(
+    'Some of these reports were driven by Maestro and some by the app: their numbers do not compare.\n'
+  )
 }
 
 const table = (tableColumns, rows) => [

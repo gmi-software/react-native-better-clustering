@@ -41,6 +41,7 @@ import {
   type BenchLibrary,
   type BenchLibraryId,
 } from './libraries'
+import { sendResult, takeHostedRun, waitForHost } from './hostedRun'
 import { sleep, waitUntil } from './wait'
 
 const COUNTS = [10_000, 50_000, 100_000]
@@ -119,7 +120,7 @@ type Phase =
   | 'done'
   | 'failed'
 
-/** Phases that wait for `bench-next`, so a host script can sample memory first. */
+/** Phases that wait: for the host to sample memory in a hosted run, else for `bench-next`. */
 const WAITING: Phase[] = ['ready', 'mounted', 'rerendered', 'pressed']
 
 interface MapHandle {
@@ -238,17 +239,21 @@ function JsClock({
 /**
  * The device benchmark: one library, one marker count, one scripted run.
  *
- * 1. ready: points generated, map not mounted (waits for `bench-next`)
+ * 1. ready: points generated, map not mounted (waits, see `WAITING`)
  * 2. mounting: mount the map with every marker until markers settle
  * 3. rerendering: re-render the parent at 2 Hz with the same markers
  * 4. zooming: jump into Kraków and back, then press the largest cluster
  * 5. live: at street level in Kraków, move vehicles over the markers at 10 Hz
  *
- * Results are JSON in `bench-result`; `example/bench/` runs it over Maestro.
+ * Results are JSON in `bench-result`. `example/bench/run.mjs` starts it and
+ * collects them (see `HostedRun`); by hand, pick a library and tap through.
  */
 export function BenchmarkScreen() {
-  const [libraryId, setLibraryId] = useState<BenchLibraryId>('rnbc')
-  const [count, setCount] = useState(COUNTS[1])
+  const [hosted] = useState(() => takeHostedRun('flow.yaml'))
+  const [libraryId, setLibraryId] = useState(
+    (hosted?.lib ?? 'rnbc') as BenchLibraryId
+  )
+  const [count, setCount] = useState(hosted?.count ?? COUNTS[1])
   const [phase, setPhase] = useState<Phase>('setup')
   const [points, setPoints] = useState<MapPoint[] | null>(null)
   const [mapMounted, setMapMounted] = useState(false)
@@ -284,6 +289,9 @@ export function BenchmarkScreen() {
     const frames = monitor.frames
     const waitForNext = (next: Phase) => {
       setPhase(next)
+      if (hosted != null) {
+        return waitForHost(hosted, next)
+      }
       return new Promise<void>((resolve) => {
         nextRef.current = resolve
       })
@@ -519,16 +527,29 @@ export function BenchmarkScreen() {
       }
 
       results.jsHeap = jsHeap()
-      setResult(JSON.stringify(results))
       setPhase('done')
     } catch (error) {
       results.error = String(error)
-      setResult(JSON.stringify(results))
       setPhase('failed')
     } finally {
       monitor.stop()
+      setResult(JSON.stringify(results))
+    }
+    if (hosted != null) {
+      await waitForHost(hosted, 'done')
+      await sendResult(hosted, results)
     }
   }
+
+  useEffect(() => {
+    if (hosted == null) {
+      return
+    }
+    const timer = setTimeout(() => void run())
+    return () => clearTimeout(timer)
+    // Once, on the mount that took the run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   if (phase === 'setup') {
     return (
@@ -613,7 +634,7 @@ export function BenchmarkScreen() {
       <ControlPanel>
         <ControlRow>
           <StatusText testID="bench-phase">Phase: {phase}</StatusText>
-          {WAITING.includes(phase) ? (
+          {hosted == null && WAITING.includes(phase) ? (
             <Chip
               label="Next"
               onPress={() => nextRef.current?.()}
