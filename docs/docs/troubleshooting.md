@@ -20,6 +20,38 @@ SDK 53 and 54, whose `react-native-maps` 1.20.1 has no plugin, set
 `expo.android.config.googleMaps.apiKey` instead. See
 [Installation](./setup/installation.md#expo).
 
+## Android Release build crashes on launch: `Failed to create an instance of class androidx.work.impl.WorkDatabase` {#workdatabase-crash}
+
+The app closes before any JavaScript runs, even if its first screen has no map.
+`adb logcat` shows:
+
+```
+FATAL EXCEPTION: main
+java.lang.RuntimeException: Unable to get provider androidx.startup.InitializationProvider:
+java.lang.RuntimeException: Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName
+```
+
+This is a `react-native-maps` bug
+([#6044](https://github.com/react-native-maps/react-native-maps/issues/6044)).
+Version 1.29.11 depends on WorkManager 2.9.1, whose R8 rules don't keep the
+constructors WorkManager calls by reflection. Older versions back to 1.26 depend
+on it too, so going back to one of them doesn't help. Expo SDK 58 turns R8 on
+for Release builds, R8 removes those constructors, and WorkManager crashes as
+the app starts. Debug builds don't run R8, so they work.
+
+**With Expo**, add the two rules from
+[Installation](./setup/installation.md#expo-58-android-release), run
+`npx expo prebuild --clean`, and build the Release app again. You don't need to
+turn R8 off.
+
+**In bare React Native**, the same crash can appear with Android Gradle Plugin 9
+once you enable R8. Put the same two rules in `android/app/proguard-rules.pro`,
+one per line.
+
+The rules can go once you install a `react-native-maps` release that fixes #6044.
+Before you ship without them, launch a Release build on a device: a successful
+build doesn't show that the crash is gone.
+
 ## "New Architecture" errors
 
 This library is a Nitro module and requires React Native's New Architecture.

@@ -87,11 +87,48 @@ valid config plugin. On those SDKs, leave `react-native-maps` out of `plugins`
 and set `expo.android.config.googleMaps.apiKey` instead (and
 `expo.ios.config.googleMapsApiKey` for Google Maps on iOS).
 
-Then regenerate native projects:
+### Android Release builds on Expo SDK 58 {#expo-58-android-release}
+
+With `react-native-maps` 1.29.11, the version Expo SDK 58 installs, Android
+Release builds crash on launch. Debug builds work, so the crash can go unnoticed
+until you ship. Until `react-native-maps` fixes it
+([#6044](https://github.com/react-native-maps/react-native-maps/issues/6044)),
+keep the code it needs with two R8 rules. Install `expo-build-properties`:
+
+```bash
+npx expo install expo-build-properties
+```
+
+The command adds a plain `"expo-build-properties"` entry to `plugins` in
+`app.json`. Replace it with the one below; with a dynamic `app.config.js`, add
+it yourself. If your app already configures the plugin, add `extraProguardRules`
+to its `android` options instead. If it already sets `extraProguardRules`, keep
+those rules and append the two below to the same string, separated by `\n`.
+
+```json
+[
+  "expo-build-properties",
+  {
+    "android": {
+      "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }"
+    }
+  }
+]
+```
+
+[Troubleshooting](../troubleshooting.md#workdatabase-crash) shows the error,
+explains the cause, and says when you can remove the rules.
+
+### Generate the native projects
 
 ```bash
 npx expo prebuild --clean
 ```
+
+`--clean` deletes the `android` and `ios` folders and generates them again, so
+anything you changed in them by hand is lost. Move such changes into a config
+plugin first, or copy them somewhere else: new Expo projects ignore both folders
+in git, so a commit may not include them.
 
 ## Android Google Maps key (bare RN)
 
