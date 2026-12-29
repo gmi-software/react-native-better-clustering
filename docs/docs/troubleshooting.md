@@ -33,10 +33,11 @@ java.lang.RuntimeException: Failed to create an instance of class androidx.work.
 
 This is a `react-native-maps` bug
 ([#6044](https://github.com/react-native-maps/react-native-maps/issues/6044)).
-Version 1.29.11 depends on a WorkManager release whose R8 rules don't keep the
-constructors WorkManager calls by reflection. Expo SDK 58 turns R8 on for
-Release builds, R8 removes those constructors, and WorkManager crashes as the
-app starts. Debug builds don't run R8, so they work.
+Version 1.29.11 depends on WorkManager 2.9.1, whose R8 rules don't keep the
+constructors WorkManager calls by reflection. Older versions back to 1.26 depend
+on it too, so going back to one of them doesn't help. Expo SDK 58 turns R8 on
+for Release builds, R8 removes those constructors, and WorkManager crashes as
+the app starts. Debug builds don't run R8, so they work.
 
 **With Expo**, add the two rules from
 [Installation](./setup/installation.md#expo-58-android-release), run

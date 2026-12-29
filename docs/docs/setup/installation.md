@@ -100,8 +100,9 @@ npx expo install expo-build-properties
 ```
 
 The command adds a plain `"expo-build-properties"` entry to `plugins` in
-`app.json`. Replace it with the one below. If your app already configures the
-plugin, add `extraProguardRules` to its `android` options instead.
+`app.json`. Replace it with the one below; with a dynamic `app.config.js`, add
+it yourself. If your app already configures the plugin, add `extraProguardRules`
+to its `android` options instead.
 
 ```json
 [
@@ -124,8 +125,9 @@ npx expo prebuild --clean
 ```
 
 `--clean` deletes the `android` and `ios` folders and generates them again, so
-anything you changed in them by hand is lost. Commit such changes first, or move
-them into a config plugin.
+anything you changed in them by hand is lost. Move such changes into a config
+plugin first, or copy them somewhere else: new Expo projects ignore both folders
+in git, so a commit may not include them.
 
 ## Android Google Maps key (bare RN)
 
