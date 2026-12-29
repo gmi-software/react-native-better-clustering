@@ -501,6 +501,35 @@ export function splitMarkerChildren(
 }
 
 /**
+ * The point in `points` made from the same child as `leaf`: the same marker,
+ * with its current props. `points` are those {@linkcode splitMarkerChildren}
+ * returned, in the order of their child index, which is not their position:
+ * children that do not cluster have none. `leaf` itself when there is none.
+ */
+export function currentFeatureOf(
+  leaf: PointFeature,
+  points: ReadonlyArray<PointFeature>
+): PointFeature {
+  const index = leaf.properties.index as number
+  let low = 0
+  let high = points.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const point = points[middle]!
+    const pointIndex = point.properties.index as number
+    if (pointIndex === index) {
+      return point
+    }
+    if (pointIndex < index) {
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+  return leaf
+}
+
+/**
  * A copy of `items` ordered by `keyOf`, so markers that stay on screen keep
  * their order among the map's children whatever order the engine returns them
  * in.

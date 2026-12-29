@@ -253,11 +253,124 @@ const renderCluster = (cluster: RenderClusterProps) => {
 ```
 
 Return `null` to hide a cluster. Its markers stay hidden too, until the cluster
-splits or [spiderfies](#markers-at-the-same-location).
+splits or [spiderfies](#markers-at-the-same-location). Return one React element
+for every other cluster. `MapView` does not draw an array, a string or a number,
+such as the `0` from `count && <Marker … />`. Development builds warn once when
+that happens.
 
 Cluster features include `properties.point_count`,
 `properties.point_count_abbreviated`, and
 `properties.getExpansionRegion()` for zoom-on-tap.
+
+`MapView` calls `renderCluster` for each cluster on the map again when the visible
+clusters, the children or a clustering prop change. A new function counts as a
+change, so define `renderCluster` outside your component, or keep it with
+`useCallback`. Markers that you create again in each render can count as a change
+too: create them with `useMemo` when an unrelated render should not draw every
+cluster again.
+
+### Use the markers in a cluster
+
+`getLeaves(limit = 10, offset = 0)` (1.3.0+) returns the markers of the cluster
+you draw. The props of each marker, except `coordinate` and `children`, are on
+its `properties`. In this example, a cluster is green when a shop in it is open,
+and gray when all of them are closed:
+
+```tsx
+import { useEffect, useRef } from 'react'
+import { Text, View } from 'react-native'
+import MapView, {
+  type RenderClusterProps,
+} from 'react-native-better-clustering'
+import {
+  Marker,
+  type MapMarker,
+  type MapMarkerProps,
+} from 'react-native-maps'
+
+interface Shop {
+  id: string
+  location: { latitude: number; longitude: number }
+  open: boolean
+}
+
+type ShopMarkerProps = MapMarkerProps & { open: boolean }
+
+function ShopMarker({ open, ...props }: ShopMarkerProps) {
+  return <Marker {...props} pinColor={open ? 'green' : 'gray'} />
+}
+
+function ShopCluster(cluster: RenderClusterProps) {
+  const [longitude, latitude] = cluster.geometry.coordinates
+  const count = cluster.properties.point_count
+  // `Infinity`: look at every shop, not only at the first 10.
+  const shops = cluster.getLeaves(Infinity)
+  const open = shops.some((shop) => shop.properties.open === true)
+  // No shops: the index is not ready yet, so do not show them as closed.
+  const color = shops.length === 0 ? 'black' : open ? 'green' : 'gray'
+
+  // With `tracksViewChanges` off, Google Maps keeps the first image of a
+  // marker, so ask for a new one when the bubble looks different.
+  const marker = useRef<MapMarker>(null)
+  useEffect(() => {
+    marker.current?.redraw()
+  }, [color, count])
+
+  return (
+    <Marker
+      ref={marker}
+      coordinate={{ latitude, longitude }}
+      onPress={cluster.onPress}
+      tracksViewChanges={cluster.tracksViewChanges}
+    >
+      <View style={{ padding: 8, backgroundColor: color }}>
+        <Text style={{ color: 'white' }}>{count}</Text>
+      </View>
+    </Marker>
+  )
+}
+
+const renderCluster = (cluster: RenderClusterProps) => (
+  <ShopCluster {...cluster} />
+)
+
+export function ShopMap({ shops }: { shops: Shop[] }) {
+  return (
+    <MapView style={{ flex: 1 }} renderCluster={renderCluster}>
+      {shops.map((shop) => (
+        <ShopMarker key={shop.id} coordinate={shop.location} open={shop.open} />
+      ))}
+    </MapView>
+  )
+}
+```
+
+- **Limit.** You get at most 10 markers unless you pass a `limit`. `Infinity`
+  or `0` returns all of them. The order is not fixed.
+- **Cost.** `MapView` reads no markers until you call `getLeaves`. A call runs on
+  the JS thread, and its time grows with the number of markers it returns. With
+  `Infinity`, every marker in every cluster on the map is read each time the
+  clusters are drawn. Avoid that for clusters of thousands of markers, or pass a
+  small `limit`.
+- **Sums.** `MapView` has no option to add up a value for each cluster. To show
+  the sum, minimum or maximum of a number in large clusters, use
+  [`useClusterer`](./hooks.md) or [`Clusterer`](./clusterer.md) with
+  [`clusterProperties`](./types.md#superclusteroptions). The engine then computes
+  the value while it builds the index, and you read no markers.
+- **Which markers.** They have their current props. While a new index builds
+  after you add, move or remove markers, the map still shows the previous
+  clusters, and `getLeaves` returns the previous markers.
+- **Empty list.** `getLeaves` never throws. It returns `[]` when the index of the
+  cluster no longer exists. This can happen while rendering: a screen that was
+  hidden with `<Activity>` builds its index again when it shows. Draw a neutral
+  bubble for an empty list, as in the example. The clusters are drawn again when
+  the index has loaded.
+- **Later calls.** Call `getLeaves` while rendering, or from a handler of the
+  bubble. Do not store it: after the index is replaced, the stored function
+  returns `[]`.
+
+Do not read `superClusterRef` in `renderCluster`. It is set after the render, so
+it is `null` or belongs to the previous markers.
 
 ## Accessibility
 

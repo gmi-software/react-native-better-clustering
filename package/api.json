@@ -251,7 +251,7 @@
       "distanceMeters": "distanceMeters: number"
     },
     "ReducerKind": "type ReducerKind = 'sum' | 'min' | 'max'",
-    "RenderClusterProps": "type RenderClusterProps = ClusterFeature & { onPress: () => void; clusterColor: string; clusterTextColor: string; clusterFontFamily?: string; tracksViewChanges: boolean; }",
+    "RenderClusterProps": "type RenderClusterProps = ClusterFeature & { onPress: () => void; clusterColor: string; clusterTextColor: string; clusterFontFamily?: string; tracksViewChanges: boolean; getLeaves: (limit?: number, offset?: number) => PointFeature[]; }",
     "Supercluster": {
       "": "class Supercluster<P extends AnyProps = AnyProps>",
       "Constructor": "constructor(options?: SuperclusterOptions)",

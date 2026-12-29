@@ -51,6 +51,7 @@ import {
   bboxToFitCoordinates,
   createChildrenCache,
   createMarkerFeatureCache,
+  currentFeatureOf,
   elementKey,
   flattenChildren,
   isMarker,
@@ -63,6 +64,7 @@ import { reanimated, warnFadeUnavailable } from './reanimated'
 import { warnTwoParameterRegionChangeComplete } from './regionChangeComplete'
 import { featuresNearView } from './nearView'
 import { renderSpiderClusterMarkers } from './renderSpiderClusterMarkers'
+import { warnUndrawnCluster } from './undrawnCluster'
 import { useFadePresence } from './useFadePresence'
 import {
   cancelThrottledRegionSync,
@@ -165,6 +167,23 @@ export type RenderClusterProps = ClusterFeature & {
   clusterFontFamily?: string
   /** Forwarded to the underlying map marker. */
   tracksViewChanges: boolean
+  /**
+   * The markers in this cluster, for a bubble that depends on what is inside
+   * it. The props of each marker, except `coordinate` and `children`, are on
+   * its `properties`. No marker is read until you call it.
+   *
+   * `limit` defaults to 10, as in supercluster. `Infinity` or `0` returns every
+   * marker, which takes longer the more of them there are. A fractional
+   * `limit` is rounded up, and a fractional `offset` down.
+   *
+   * Call it while rendering or from the bubble's own handlers, and do not keep
+   * it: it returns the markers as they were in the render that passed it. It
+   * never throws, and returns `[]` once the index the cluster came from is
+   * gone: after the index of newer markers replaced it, after the map
+   * unmounts, and in a hidden screen that shows again, until its new index has
+   * loaded.
+   */
+  getLeaves: (limit?: number, offset?: number) => PointFeature[]
 }
 
 /**
@@ -245,7 +264,9 @@ export interface ClusteredMapViewProps extends Omit<
    * Receives the loaded {@linkcode Supercluster} for imperative queries:
    * `null` until the first index has loaded and while clustering is off.
    * Replaced (and the previous one destroyed) after each rebuild, so read
-   * `current` when querying instead of keeping the instance.
+   * `current` when querying instead of keeping the instance. Query it from
+   * event handlers, not while rendering: it is set after the render. In
+   * {@linkcode renderCluster}, use {@linkcode RenderClusterProps.getLeaves}.
    */
   superClusterRef?: MutableRefObject<Supercluster | null>
   /** Callback ref for the underlying `react-native-maps` map instance. */
@@ -912,14 +933,17 @@ const CompatMapView = forwardRef(function CompatMapView(
   // Split rendering: everything except the default cluster bubbles is rendered
   // immediately, while the default bubbles go through `useFadePresence` so a
   // removed bubble lingers and cross-fades out as its replacements fade in.
-  const { immediateMarkers, clusterBubbleItems } = useMemo(() => {
+  const { immediateMarkers, clusterBubbleItems, undrawn } = useMemo(() => {
     const immediate: ReactNode[] = []
     const bubbles: Array<{ key: string; data: ClusterBubbleData }> = []
+    // What `renderCluster` returned that is not drawn, and not hidden on purpose.
+    let undrawnCluster: unknown
 
     if (!clusteringEnabled) {
       return {
         immediateMarkers: propsChildren.filter(isMarker),
         clusterBubbleItems: bubbles,
+        undrawn: undrawnCluster,
       }
     }
 
@@ -945,6 +969,26 @@ const CompatMapView = forwardRef(function CompatMapView(
       return React.isValidElement(element) && element.key != null
         ? `cluster:${element.key}`
         : `cluster-${cluster.id}`
+    }
+
+    // Runs only when `renderCluster` calls its `getLeaves`. A change of props
+    // alone reaches the index after this render, so take the points of the
+    // current children. While a rebuild is pending, their places are not those
+    // of the index: the leaves stay as they are, like the markers around them.
+    const leavesOf = (clusterId: number, limit: number, offset: number) => {
+      if (!supercluster.isLoaded) {
+        return []
+      }
+      // The engine throws for a fraction and for a `NaN` offset. Rounding the
+      // limit down would turn 0.5 into 0, which returns every leaf.
+      const leaves = supercluster.getLeaves(
+        clusterId,
+        Math.ceil(limit),
+        Math.trunc(offset) || 0
+      )
+      return isCurrent
+        ? leaves.map((leaf) => currentFeatureOf(leaf, markerFeatures))
+        : leaves
     }
 
     for (const feature of nearClusters) {
@@ -984,17 +1028,21 @@ const CompatMapView = forwardRef(function CompatMapView(
         : clusterColor
 
       if (renderCluster) {
-        const element = renderCluster({
+        const element: unknown = renderCluster({
           ...cluster,
           onPress: () => handleClusterPress(cluster),
           clusterColor: effectiveClusterColor,
           clusterTextColor,
           clusterFontFamily,
           tracksViewChanges,
+          getLeaves: (limit = 10, offset = 0) =>
+            leavesOf(clusterId, limit, offset),
         })
         // Checked at runtime too: `cluster.id === hidden && …` returns `false`.
         if (React.isValidElement(element)) {
           immediate.push(React.cloneElement(element, { key: clusterKey }))
+        } else if (element != null && element !== false) {
+          undrawnCluster = element
         }
         continue
       }
@@ -1017,9 +1065,11 @@ const CompatMapView = forwardRef(function CompatMapView(
     return {
       immediateMarkers: sortByKey(immediate, elementKey),
       clusterBubbleItems: bubbles,
+      undrawn: undrawnCluster,
     }
   }, [
     clusteringEnabled,
+    markerFeatures,
     nearClusters,
     isCurrent,
     propsChildren,
@@ -1037,6 +1087,10 @@ const CompatMapView = forwardRef(function CompatMapView(
     spiderLongitudePerPoint,
     spiderLineColor,
   ])
+
+  useEffect(() => {
+    warnUndrawnCluster(undrawn)
+  }, [undrawn])
 
   // Sorted after `useFadePresence`, which lists exiting bubbles last: an
   // exiting bubble keeps its place too, so it fades out instead of blinking.

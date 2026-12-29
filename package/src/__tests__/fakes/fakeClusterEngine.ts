@@ -288,6 +288,13 @@ export function createFakeClusterEngine(): FakeClusterEngine {
     getLeaves(clusterId, limit, offset) {
       requireAlive('getLeaves')
       fakeClusterEngineStats.getLeaves++
+      // Same contract as the native engine.
+      if (limit > 0 && limit !== Infinity && !Number.isInteger(limit)) {
+        throw new Error('ClusterEngine: limit must be a whole number.')
+      }
+      if (!(offset <= 0) && offset !== Math.trunc(offset)) {
+        throw new Error('ClusterEngine: offset must be a whole number.')
+      }
       return requireIndex()
         .getLeaves(clusterId, limit <= 0 ? Infinity : limit, offset)
         .map(toNode)
