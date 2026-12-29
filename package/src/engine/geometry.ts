@@ -27,9 +27,13 @@ const WORLD_BBOX: BBox = [-180, -90, 180, 90]
  *
  * On Android, react-native-maps subtracts the west edge of the map from the
  * east one, so a map across the antimeridian reports -357 for a span of 3.
+ * Any other delta is returned as it is, also one of -360 or less, which no map
+ * reports.
  */
 export function longitudeSpan(longitudeDelta: number): number {
-  return longitudeDelta < 0 ? longitudeDelta + 360 : longitudeDelta
+  return longitudeDelta < 0 && longitudeDelta > -360
+    ? longitudeDelta + 360
+    : longitudeDelta
 }
 
 /**
