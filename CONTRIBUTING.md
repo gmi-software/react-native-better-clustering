@@ -92,7 +92,7 @@ Xcode bundles on every build, so iOS needs no such step.
 
 `example/.maestro/` holds a [Maestro](https://maestro.mobile.dev) flow for each scenario. The flows assert on the dev HUD and on each scenario's status text, not on map annotations. Run them against a Release build: it embeds the JS bundle, while a Debug build opens the dev client launcher first.
 
-On Android, `co-located` and `co-located-nearby` need a real Google Maps key in `example/app.json`: with the placeholder key the camera never moves, so both fail. That is not a bug in the library. iOS uses Apple Maps and needs no key.
+On Android, `co-located` and `co-located-nearby` need a real Google Maps key in `example/app.json`: with the placeholder key the camera never moves, so both fail. That is not a bug in the library. Set the key before `expo prebuild`, and don't commit it. iOS uses Apple Maps and needs no key.
 
 ```bash
 cd example
