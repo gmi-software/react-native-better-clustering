@@ -5,7 +5,7 @@ This guide helps automated agents submit high-quality PRs for this repo.
 ## Repo map
 
 - `package/` is the published library (`react-native-better-clustering`, TypeScript + native code via Nitro).
-- `example/` is an Expo app used for manual verification.
+- `example/` is an Expo app used for manual verification and by the end-to-end tests (`example/e2e/`).
 - `docs/` is the technical documentation (Docusaurus, English). User-facing docs live under `docs/docs/` (API, setup, guides, troubleshooting, etc.). Run `bun run docs:start` or `bun run docs:build` from root.
 - Root `package.json` defines the Bun workspace, pins Bun (`packageManager`), and holds the repo-wide lint/format/commitlint tooling (`eslint.config.mjs`, `.prettierrc`, `commitlint.config.js`, `.husky/`).
 - `package/cpp/` is the shared C++ engine (compiled by the podspec and `android/CMakeLists.txt` from explicit source lists); `package/bench/` is the core benchmark (`bun run bench`) and its CI gate, plus the JS-path benchmark (`bun run bench:js`, `package/bench/js/`); `package/scripts/` holds the npm package checks; `package/test/setup.ts` is the `bun test` preload.
