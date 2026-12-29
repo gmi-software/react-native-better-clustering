@@ -110,9 +110,9 @@ every version:
   change with itself. It can then miss the change or throw. Make a new array,
   with new objects for the points that change.
 - **Don't compute positions from the clock while rendering.** If a coordinate
-  depends on `Date.now()`, every render has new points, and React stops with
-  "Too many re-renders". Compute such positions in a timer or an event handler
-  and keep them in state.
+  depends on `Date.now()`, every render has new points. The index then builds
+  again and again without an end, or React stops with "Too many re-renders".
+  Compute such positions in a timer or an event handler and keep them in state.
 
 ### Marker keys
 
@@ -123,10 +123,25 @@ mounts all markers again. See [Cluster ids](./engine.md#cluster-ids).
 Use the id of the cluster's first point instead:
 
 ```tsx
-import { isClusterFeature } from 'react-native-better-clustering/geojson'
-import { useClusterer } from 'react-native-better-clustering/hooks'
+import {
+  isClusterFeature,
+  type PointFeature,
+} from 'react-native-better-clustering/geojson'
+import {
+  useClusterer,
+  type MapDimensions,
+} from 'react-native-better-clustering/hooks'
+import { Marker, type Region } from 'react-native-maps'
 
-function Markers({ points, dimensions, region }) {
+type Place = { id: string; name: string }
+
+type MarkersProps = {
+  points: PointFeature<Place>[]
+  dimensions: MapDimensions
+  region: Region
+}
+
+export function Markers({ points, dimensions, region }: MarkersProps) {
   const [clusters, supercluster] = useClusterer(points, dimensions, region)
 
   return clusters.map((feature) => {
@@ -142,7 +157,8 @@ function Markers({ points, dimensions, region }) {
         : `cluster-id-${cluster_id}`
     }
 
-    return <MyMarker key={key} feature={feature} />
+    const [longitude, latitude] = feature.geometry.coordinates
+    return <Marker key={key} coordinate={{ latitude, longitude }} />
   })
 }
 ```
@@ -209,6 +225,11 @@ stabilizeClusterFeatures(previous, next, (feature) => {
     : `p:${feature.properties.uuid}:${latitude}:${longitude}`
 })
 ```
+
+This key uses `cluster_id`, so it matches clusters only while both arrays come
+from the same index. After the points change, clusters can get new ids and then
+no longer match. Don't use this key as a React `key`: see
+[Marker keys](#marker-keys) and [Cluster ids](./engine.md#cluster-ids).
 
 `useClusterer` and `MapView` already tell co-located points apart, with or
 without an `id`.

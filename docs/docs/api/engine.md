@@ -101,38 +101,47 @@ import { useRef, useState } from 'react'
 import MapView from 'react-native-better-clustering'
 import type { Supercluster } from 'react-native-better-clustering/engine'
 import { isClusterFeature } from 'react-native-better-clustering/geojson'
-import { Marker } from 'react-native-maps'
+import { Marker, type Region } from 'react-native-maps'
 
-const superClusterRef = useRef<Supercluster | null>(null)
-const selectedMarker = useRef<unknown>(null)
-const [selectedClusterId, setSelectedClusterId] = useState<number>()
+type Place = { id: string; latitude: number; longitude: number }
 
-<MapView
-  initialRegion={initialRegion}
-  superClusterRef={superClusterRef}
-  selectedClusterId={selectedClusterId}
-  onClusterPress={(cluster, markers) => {
-    selectedMarker.current = markers[0]?.properties.identifier ?? null
-    setSelectedClusterId(cluster.properties.cluster_id)
-  }}
-  onMarkersChange={(features) => {
-    if (selectedMarker.current == null) return
-    const selected = features.filter(isClusterFeature).find((cluster) => {
-      const { cluster_id } = cluster.properties
-      const first = superClusterRef.current?.getLeaves(cluster_id, 1)[0]
-      return first?.properties.identifier === selectedMarker.current
-    })
-    setSelectedClusterId(selected?.properties.cluster_id)
-  }}
->
-  {places.map((place) => (
-    <Marker
-      key={place.id}
-      identifier={place.id}
-      coordinate={place.coordinate}
-    />
-  ))}
-</MapView>
+type SelectableMapProps = { places: Place[]; initialRegion: Region }
+
+export function SelectableMap({ places, initialRegion }: SelectableMapProps) {
+  const superClusterRef = useRef<Supercluster | null>(null)
+  const selectedMarker = useRef<unknown>(null)
+  const [selectedClusterId, setSelectedClusterId] = useState<number>()
+
+  return (
+    <MapView
+      style={{ flex: 1 }}
+      initialRegion={initialRegion}
+      superClusterRef={superClusterRef}
+      selectedClusterId={selectedClusterId}
+      onClusterPress={(cluster, markers) => {
+        selectedMarker.current = markers[0]?.properties.identifier ?? null
+        setSelectedClusterId(cluster.properties.cluster_id)
+      }}
+      onMarkersChange={(features) => {
+        if (selectedMarker.current == null) return
+        const selected = features.filter(isClusterFeature).find((cluster) => {
+          const { cluster_id } = cluster.properties
+          const first = superClusterRef.current?.getLeaves(cluster_id, 1)[0]
+          return first?.properties.identifier === selectedMarker.current
+        })
+        setSelectedClusterId(selected?.properties.cluster_id)
+      }}
+    >
+      {places.map(({ id, latitude, longitude }) => (
+        <Marker
+          key={id}
+          identifier={id}
+          coordinate={{ latitude, longitude }}
+        />
+      ))}
+    </MapView>
+  )
+}
 ```
 
 The highlight stays while that marker is the first one in its cluster. It goes
