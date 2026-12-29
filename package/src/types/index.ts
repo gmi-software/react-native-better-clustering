@@ -10,6 +10,10 @@ export interface MapRegion {
   longitude: number
   /** Visible latitude span in degrees. Must be positive and finite. */
   latitudeDelta: number
-  /** Visible longitude span in degrees. Must be positive and finite. */
+  /**
+   * Visible longitude span in degrees. Must be positive and finite, or the
+   * negative value react-native-maps reports on Android for a map across the
+   * antimeridian (the span minus 360).
+   */
   longitudeDelta: number
 }

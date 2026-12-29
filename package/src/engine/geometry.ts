@@ -23,7 +23,21 @@ export interface MapDimensions {
 const WORLD_BBOX: BBox = [-180, -90, 180, 90]
 
 /**
- * Returns whether a {@linkcode MapRegion} has finite, positive deltas.
+ * Degrees of longitude a region spans, from its `longitudeDelta`.
+ *
+ * On Android, react-native-maps subtracts the west edge of the map from the
+ * east one, so a map across the antimeridian reports -357 for a span of 3.
+ */
+export function longitudeSpan(longitudeDelta: number): number {
+  return longitudeDelta < 0 ? longitudeDelta + 360 : longitudeDelta
+}
+
+/**
+ * Returns whether a {@linkcode MapRegion} is finite and spans a positive area.
+ *
+ * A `longitudeDelta` between -360 and 0 is valid: react-native-maps reports it
+ * on Android for a map across the antimeridian, and it counts as that value
+ * plus 360.
  *
  * @see {@linkcode regionToBBox}
  * @see {@linkcode clusterZoomFromRegion}
@@ -36,7 +50,7 @@ export function isValidRegion(region: MapRegion): boolean {
     Number.isFinite(latitude) &&
     Number.isFinite(longitudeDelta) &&
     Number.isFinite(latitudeDelta) &&
-    longitudeDelta > 0 &&
+    longitudeSpan(longitudeDelta) > 0 &&
     latitudeDelta > 0
   )
 }
@@ -54,10 +68,11 @@ export function regionToBBox(region: MapRegion): BBox {
     return WORLD_BBOX
   }
 
+  const span = longitudeSpan(region.longitudeDelta)
   const bbox: BBox = [
-    region.longitude - region.longitudeDelta,
+    region.longitude - span,
     region.latitude - region.latitudeDelta,
-    region.longitude + region.longitudeDelta,
+    region.longitude + span,
     region.latitude + region.latitudeDelta,
   ]
 
@@ -170,7 +185,7 @@ export function clusterZoomFromRegion(
     return minZoom
   }
 
-  if (region.longitudeDelta >= 40) {
+  if (longitudeSpan(region.longitudeDelta) >= 40) {
     return minZoom
   }
 
@@ -199,7 +214,8 @@ export function cameraZoomFromRegion(
     return -Infinity
   }
 
-  return Math.log2((360 * mapDimensions.width) / (256 * region.longitudeDelta))
+  const span = longitudeSpan(region.longitudeDelta)
+  return Math.log2((360 * mapDimensions.width) / (256 * span))
 }
 
 /**

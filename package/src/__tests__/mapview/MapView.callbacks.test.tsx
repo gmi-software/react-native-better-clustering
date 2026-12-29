@@ -114,6 +114,29 @@ describe('MapView region updates', () => {
     expect(renderedMarkerIds(container)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4'])
   })
 
+  it('keeps clusters and markers when Android reports a region across the antimeridian', async () => {
+    const { latitude } = CENTER
+    const points: TestPoint[] = [
+      ...GROUP.map((point, i) => ({ ...point, longitude: 179.999 + i * 1e-4 })),
+      { id: 'west', latitude, longitude: 179.99 },
+      { id: 'east', latitude, longitude: -179.99 },
+    ]
+    const region = regionAt({ ...CENTER, longitude: 180 }, CITY_ZOOM)
+    const { container } = render(<Map points={points} initialRegion={region} />)
+    await flush()
+    expect(renderedMarkerIds(container)).toEqual(['east', 'west'])
+    expect(clusterLabels(container)).toEqual(['5'])
+
+    // react-native-maps subtracts the west edge from the east one there.
+    await settleRegion({
+      ...region,
+      longitudeDelta: region.longitudeDelta - 360,
+    })
+
+    expect(renderedMarkerIds(container)).toEqual(['east', 'west'])
+    expect(clusterLabels(container)).toEqual(['5'])
+  })
+
   it('re-clusters during a gesture, throttled to clusterUpdateIntervalMs', async () => {
     const { container } = render(<Map clusterUpdateIntervalMs={100} />)
     await flush()
