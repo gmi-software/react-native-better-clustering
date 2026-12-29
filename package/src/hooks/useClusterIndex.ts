@@ -257,8 +257,9 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
     })
 
     // From the active index: when few points moved, only the clustering
-    // around them is done again.
-    next.loadAsyncFrom(indexed, activeRef.current?.supercluster ?? null).then(
+    // around them is done again. From `data`, not `indexed`: the content is
+    // the same, and the first query then returns the newest points.
+    next.loadAsyncFrom(data, activeRef.current?.supercluster ?? null).then(
       () => {
         buildingRef.current = false
         // Unmounted or hidden: build again if this shows again.
@@ -295,7 +296,8 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
       }
     )
     // `buildKey` covers every option, so a new inline `options` object never
-    // starts a build. Running again for a settled build starts the next one.
+    // starts a build, and neither does `data` with the same content, which
+    // keeps `indexed`. Running again for a settled build starts the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indexed, buildKey, settledBuilds])
 

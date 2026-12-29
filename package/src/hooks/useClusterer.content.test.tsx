@@ -4,7 +4,7 @@
  * Runs the real `Supercluster` on the supercluster-backed fake engine, so the
  * engine count and leaf lookups reflect what the native module would do.
  */
-import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, render, renderHook } from '@testing-library/react'
 import React, {
   Activity,
@@ -23,6 +23,7 @@ import type { SuperclusterOptions } from '../engine/types'
 import type { MapRegion } from '../types'
 import {
   createFakeClusterEngine,
+  fakeClusterEngineBuilds,
   fakeClusterEngineStats,
   resetFakeClusterEngineStats,
 } from '../__tests__/fakes/fakeClusterEngine'
@@ -598,6 +599,70 @@ describe('useClusterer after repeated property changes', () => {
   })
 })
 
+describe('useClusterer rebuilding after a property change', () => {
+  const loneTitle = (clusters: ReturnType<typeof useClusterer<Props>>[0]) =>
+    clusters.find((feature) => !isClusterFeature(feature))!.properties.title
+
+  afterEach(() => {
+    fakeClusterEngineBuilds.hold = false
+    fakeClusterEngineBuilds.held.length = 0
+  })
+
+  it.each(['memoized', 'inline'])(
+    'returns the newest points after a radius change with %s data',
+    async (kind) => {
+      const memoized = { old: points('old'), new: points('new') }
+      const { result, rerender } = renderHook(
+        ({ title, radius }: { title: 'old' | 'new'; radius: number }) =>
+          useClusterer(
+            kind === 'inline' ? points(title) : memoized[title],
+            MAP_DIMENSIONS,
+            REGION,
+            { radius }
+          ),
+        {
+          initialProps: { title: 'old', radius: 40 },
+          wrapper: CatchRenderError,
+        }
+      )
+      await flush()
+      rerender({ title: 'new', radius: 40 })
+      await flush()
+      const queries = fakeClusterEngineStats.getClusters
+      rerender({ title: 'new', radius: 41 })
+      await flush()
+
+      expect(renderError).toBeNull()
+      expect(loneTitle(result.current[0])).toBe('new')
+      expect(fakeClusterEngineStats.created).toBe(2)
+      expect(fakeClusterEngineStats.getClusters).toBe(queries + 1)
+    }
+  )
+
+  it('starts a build that waited from the newest points of its content', async () => {
+    const moved = (title: string) => [
+      ...points(title),
+      point('d', -122.44, 37.77, title),
+    ]
+    fakeClusterEngineBuilds.hold = true
+    const { result, rerender } = renderClusterer(points('old'))
+    rerender({ data: moved('old') })
+    const newest = moved('new')
+    rerender({ data: newest })
+    expect(fakeClusterEngineBuilds.held).toHaveLength(1)
+
+    for (let build = 0; build < 2; build++) {
+      fakeClusterEngineBuilds.held.shift()!()
+      await flush()
+    }
+
+    expect(fakeClusterEngineStats.created).toBe(2)
+    expect(result.current[0]).toHaveLength(3)
+    expect(result.current[0]).toContain(newest[2]!)
+    expect(result.current[0]).toContain(newest[3]!)
+  })
+})
+
 describe('useClusterer hidden by Activity', () => {
   const A = points('A')
   const B = [
@@ -675,6 +740,7 @@ describe('useClusterer hidden by Activity', () => {
     // The hide destroyed the first engine; its content never changed.
     expect(fakeClusterEngineStats.created).toBe(2)
     const [clusters, supercluster] = latest()
+    expect(clusters).toContain(newest[2]!)
     const { cluster_id } = clusters.find(isClusterFeature)!.properties
     expect(supercluster.getLeaves(cluster_id)).toEqual(newest.slice(0, 2))
   })

@@ -69,6 +69,30 @@ describe('MapView callbacks', () => {
     expect(visible).toHaveLength(4)
   })
 
+  it('reports the newest marker props through onMarkersChange after a rebuild', async () => {
+    const onMarkersChange = jest.fn()
+    const map = (title: string, radius: number) => (
+      <MapView
+        initialRegion={regionAt(GROUP_CENTER, 20)}
+        radius={radius}
+        onMarkersChange={onMarkersChange}
+      >
+        <Marker coordinate={GROUP_CENTER} title={title} />
+      </MapView>
+    )
+    const { rerender } = render(map('old', 40))
+    await flush()
+    rerender(map('new', 40))
+    await flush()
+    onMarkersChange.mockClear()
+    rerender(map('new', 41))
+    await flush()
+
+    expect(onMarkersChange).toHaveBeenCalledTimes(1)
+    const [marker] = onMarkersChange.mock.calls[0]![0] as GeoJSONFeature[]
+    expect(marker!.properties).toMatchObject({ title: 'new' })
+  })
+
   it('calls onRegionChangeComplete with (region, details, markers) once the region settles', async () => {
     const onRegionChangeComplete = jest.fn()
     render(<Map onRegionChangeComplete={onRegionChangeComplete} />)
