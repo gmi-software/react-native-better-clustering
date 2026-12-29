@@ -1,6 +1,10 @@
 export { packPoints } from './packPoints'
 
-export type { PackableCoordinate, PackedPoints } from './packPoints'
+export type {
+  PackableCoordinate,
+  PackedPoints,
+  PackPointsOptions,
+} from './packPoints'
 
 export {
   haversineDistance,
@@ -10,3 +14,4 @@ export {
 } from './distance'
 
 export type { GeoCoordinate } from './distance'
+export type { PointWithDistance } from '../types/shared'

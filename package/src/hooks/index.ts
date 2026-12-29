@@ -1,3 +1,5 @@
 export { useClusterer } from './useClusterer'
 export type { MapDimensions, UseClustererOptions } from './useClusterer'
 export { stabilizeClusterFeatures } from './stabilizeClusters'
+export type { ClusterFeature, PointFeature } from '../geojson/types'
+export type { MapRegion } from '../types'

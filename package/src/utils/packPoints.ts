@@ -1,4 +1,4 @@
-import type { PointFeature } from '../geojson/types'
+import type { PointCoordinates, PointFeature } from '../geojson/types'
 
 /** Latitude/longitude pair accepted by {@linkcode packPoints}. */
 export interface PackableCoordinate {
@@ -110,10 +110,11 @@ export function packPoints(
  *
  * @internal `Supercluster` packs the points it loads with this. Making no
  * `{ latitude, longitude }` object per point and reading coordinates by index
- * packs a large load in about a third of the time on Hermes.
+ * packs a large load in about a third of the time on Hermes. Every feature must
+ * have a longitude and a latitude: `partitionValidPoints` checks that first.
  */
 export function packPointFeatures(
-  features: ReadonlyArray<PointFeature<unknown>>,
+  features: ReadonlyArray<PointFeature<unknown, PointCoordinates>>,
   options?: PackPointsOptions
 ): PackedPoints {
   const count = features.length
@@ -135,8 +136,8 @@ export function packPointFeatures(
       const row = options!.values![i] ?? []
 
       view.setInt32(offset, i, true)
-      view.setFloat64(offset + 4, coordinates[1], true)
-      view.setFloat64(offset + 12, coordinates[0], true)
+      view.setFloat64(offset + 4, coordinates[1]!, true)
+      view.setFloat64(offset + 12, coordinates[0]!, true)
       offset += POINT_SIZE
 
       for (let k = 0; k < numProps; k++) {
@@ -159,8 +160,8 @@ export function packPointFeatures(
     // instruction per point on Hermes.
     const coordinates = features[i]!.geometry.coordinates
     view.setInt32(offset, i, true)
-    view.setFloat64(offset + 4, coordinates[1], true)
-    view.setFloat64(offset + 12, coordinates[0], true)
+    view.setFloat64(offset + 4, coordinates[1]!, true)
+    view.setFloat64(offset + 12, coordinates[0]!, true)
     offset += POINT_SIZE
   }
 

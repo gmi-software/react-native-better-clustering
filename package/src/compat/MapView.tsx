@@ -1158,4 +1158,7 @@ const styles = StyleSheet.create({
   },
 })
 
+/** The `react-native-maps` instance a `ref` on this component holds. */
+type CompatMapView = MapView
+
 export default CompatMapView

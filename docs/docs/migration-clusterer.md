@@ -21,6 +21,20 @@ react-native-clusterer 5.0.2.
 | `Clusterer` | `Clusterer` from `react-native-better-clustering/clusterer` |
 | `Supercluster` (default export) | `Supercluster` from `react-native-better-clustering/engine` |
 | `isClusterFeature`, `coordsToGeoJSONFeature` | The same names, from `react-native-better-clustering/geojson` |
+| `Supercluster.PointFeature<P>`, `Supercluster.ClusterFeature<C>` (types) | `PointFeature<P, number[]>`, `ClusterFeature<C>` from `react-native-better-clustering/geojson` |
+| `Supercluster.PointOrClusterFeature<P, C>` (type) | `PointOrClusterFeature<P, C, number[]>` from the same place |
+
+The type parameters of `useClusterer<P, C>` and `Clusterer` mean the same: `P` is
+the type of a point's properties, and `C` that of a cluster's. Your
+`Supercluster.PointFeature<P>[]`, which is a `Feature<Point, P>[]` of
+`@types/geojson`, works as `data` without a cast. Two things differ:
+
+- Without `C`, clusters are typed here with the fields of `P`, and there with
+  `any` for every field. Name `C` to get the
+  [fields a cluster really has](./api/types.md#fields-of-a-cluster).
+- `new Supercluster<P, C>()` becomes `new Supercluster<P, C, number[]>()`.
+  The third type is that of your coordinates (see
+  [Your own GeoJSON](./api/types.md#your-own-geojson)).
 
 Both libraries need the New Architecture and `react-native-nitro-modules`. This
 package also needs React Native 0.78+ and declares `react-native-maps` as a peer

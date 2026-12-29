@@ -48,7 +48,6 @@ const REGION: MapRegion = {
 
 const MAP_DIMENSIONS = { width: 400, height: 800 }
 
-// A type alias, not an interface: it must satisfy AnyProps' index signature.
 type Props = {
   id: string
   title: string

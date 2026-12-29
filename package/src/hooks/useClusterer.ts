@@ -1,4 +1,11 @@
-import type { AnyProps, ClusterFeature, PointFeature } from '../geojson/types'
+import type {
+  AnyProps,
+  ClusterFeature,
+  ClusterPropsOf,
+  PointCoordinates,
+  PointFeature,
+  PointProps,
+} from '../geojson/types'
 import type { MapRegion } from '../types'
 import type { Supercluster } from '../engine/Supercluster'
 import type { MapDimensions } from '../engine/geometry'
@@ -28,20 +35,75 @@ export type { MapDimensions, UseClustererOptions }
  * binary) is passed to `options.onError`, or thrown during render when it is
  * not set, so an error boundary catches it.
  *
- * @param data - Point features to cluster.
+ * Points come back as the objects you passed in, so their type is the type of
+ * `data`: `properties` that can be `null` stay so, and coordinates typed
+ * `number[]` do too. `C` is what a cluster's properties hold besides
+ * `ClusterProperties`: name the fields that `clusterProperties` adds, as in
+ * `useClusterer<Place, { total: number }>`. Without it a cluster is typed with
+ * the fields of a point, which it does not have at runtime.
+ *
+ * @param data - Point features to cluster, for example a
+ *   `Feature<Point, Place>[]` of `@types/geojson`.
  * @param mapDimensions - Map size in pixels ({@linkcode MapDimensions}).
  * @param region - Current map region ({@linkcode MapRegion}).
  * @param options - Optional {@linkcode UseClustererOptions}; defaults match `DEFAULT_SUPERCLUSTER_OPTIONS`.
  *
  * @see `Clusterer`
  */
+export function useClusterer<
+  P extends object = AnyProps,
+  C extends object = P,
+  Coordinates extends PointCoordinates = [number, number],
+>(
+  data: ReadonlyArray<PointFeature<P, Coordinates>>,
+  mapDimensions: MapDimensions,
+  region: MapRegion,
+  options?: UseClustererOptions
+): [
+  Array<PointFeature<P, Coordinates> | ClusterFeature<C>>,
+  Supercluster<P, C, Coordinates>,
+]
+/**
+ * {@linkcode useClusterer} for points whose `properties` can be `null`, and for
+ * `useClusterer<Place>` with coordinates typed `number[]`.
+ */
+export function useClusterer<
+  P extends PointProps,
+  C extends object = ClusterPropsOf<P>,
+  Coordinates extends PointCoordinates = number[],
+>(
+  data: ReadonlyArray<PointFeature<P, Coordinates>>,
+  mapDimensions: MapDimensions,
+  region: MapRegion,
+  options?: UseClustererOptions
+): [
+  Array<PointFeature<P, Coordinates> | ClusterFeature<C>>,
+  Supercluster<P, C, Coordinates>,
+]
+/**
+ * {@linkcode useClusterer} as 1.2.0 declared it. Keep it last: TypeScript reads
+ * `ReturnType<typeof useClusterer>` and `Parameters` from the last signature.
+ */
 export function useClusterer<P extends AnyProps = AnyProps>(
   data: PointFeature<P>[],
   mapDimensions: MapDimensions,
   region: MapRegion,
   options?: UseClustererOptions
-): [Array<PointFeature<P> | ClusterFeature<P>>, Supercluster<P>] {
-  const { clusters, supercluster } = useClusterIndex(
+): [Array<PointFeature<P> | ClusterFeature<P>>, Supercluster<P>]
+export function useClusterer<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+>(
+  data: ReadonlyArray<PointFeature<P, Coordinates>>,
+  mapDimensions: MapDimensions,
+  region: MapRegion,
+  options?: UseClustererOptions
+): [
+  Array<PointFeature<P, Coordinates> | ClusterFeature<C>>,
+  Supercluster<P, C, Coordinates>,
+] {
+  const { clusters, supercluster } = useClusterIndex<P, C, Coordinates>(
     data,
     mapDimensions,
     region,

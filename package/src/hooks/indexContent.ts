@@ -1,11 +1,18 @@
-import type { AnyProps, PointFeature } from '../geojson/types'
+import type {
+  PointCoordinates,
+  PointFeature,
+  PointProps,
+} from '../geojson/types'
 import type { ClusterPropertyConfig } from '../engine/types'
 import { getNumericProperty } from '../utils/clusterProperties'
 
 /** Extra per-feature equality a caller can require on top of the index content. */
-export type SameFeature<P extends AnyProps> = (
-  previous: PointFeature<P>,
-  next: PointFeature<P>
+export type SameFeature<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+> = (
+  previous: PointFeature<P, Coordinates>,
+  next: PointFeature<P, Coordinates>
 ) => boolean
 
 /**
@@ -16,11 +23,14 @@ export type SameFeature<P extends AnyProps> = (
  *
  * Compares with `Object.is`, so a `NaN` coordinate equals itself.
  */
-export function hasSameIndexContent<P extends AnyProps>(
-  previous: PointFeature<P>[],
-  next: PointFeature<P>[],
+export function hasSameIndexContent<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+>(
+  previous: ReadonlyArray<PointFeature<P, Coordinates>>,
+  next: ReadonlyArray<PointFeature<P, Coordinates>>,
   clusterProperties: ClusterPropertyConfig[],
-  isSameFeature?: SameFeature<P>
+  isSameFeature?: SameFeature<P, Coordinates>
 ): boolean {
   if (previous === next) {
     return true
@@ -46,14 +56,8 @@ export function hasSameIndexContent<P extends AnyProps>(
     }
 
     for (const config of clusterProperties) {
-      const aValue = getNumericProperty(
-        (a.properties ?? {}) as Record<string, unknown>,
-        config.source
-      )
-      const bValue = getNumericProperty(
-        (b.properties ?? {}) as Record<string, unknown>,
-        config.source
-      )
+      const aValue = getNumericProperty(a.properties, config.source)
+      const bValue = getNumericProperty(b.properties, config.source)
       if (!Object.is(aValue, bValue)) {
         return false
       }
@@ -72,15 +76,19 @@ export function hasSameIndexContent<P extends AnyProps>(
  * input. Any render may write it, also one that React throws away: that the
  * two arrays have the same content stays true either way.
  */
-export interface SameContentCache<P extends AnyProps> {
+export interface SameContentCache<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+> {
   /** The input `latest` was compared for. */
   input: object | null
-  latest: PointFeature<P>[]
+  latest: ReadonlyArray<PointFeature<P, Coordinates>>
 }
 
 export function createSameContentCache<
-  P extends AnyProps,
->(): SameContentCache<P> {
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+>(): SameContentCache<P, Coordinates> {
   return { input: null, latest: [] }
 }
 
@@ -93,12 +101,15 @@ export function createSameContentCache<
  * @param input - Pass a new object whenever `clusterProperties` change: they
  *   decide which arrays are equal.
  */
-export function hasSameIndexContentAs<P extends AnyProps>(
-  cache: SameContentCache<P>,
-  input: { indexed: PointFeature<P>[] },
-  next: PointFeature<P>[],
+export function hasSameIndexContentAs<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+>(
+  cache: SameContentCache<P, Coordinates>,
+  input: { indexed: ReadonlyArray<PointFeature<P, Coordinates>> },
+  next: ReadonlyArray<PointFeature<P, Coordinates>>,
   clusterProperties: ClusterPropertyConfig[],
-  isSameFeature?: SameFeature<P>
+  isSameFeature?: SameFeature<P, Coordinates>
 ): boolean {
   const previous = cache.input === input ? cache.latest : input.indexed
   if (!hasSameIndexContent(previous, next, clusterProperties, isSameFeature)) {

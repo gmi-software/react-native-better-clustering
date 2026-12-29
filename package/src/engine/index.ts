@@ -21,6 +21,9 @@ export {
 } from './geometry'
 export type { MapDimensions } from './geometry'
 
+export type { ClusterFeature, PointFeature } from '../geojson/types'
+export type { MapRegion } from '../types'
+
 export type { ClusterBounds } from '../specs/ClusterBounds'
 export type { ClusterEngine } from '../specs/ClusterEngine.nitro'
 export type { ClusterEngineOptions } from '../specs/ClusterEngineOptions'

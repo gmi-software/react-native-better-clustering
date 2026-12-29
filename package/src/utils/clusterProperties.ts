@@ -3,16 +3,14 @@ import type { ClusterPropertyConfig } from '../engine/types'
 /**
  * Reads a finite numeric value from nested GeoJSON `properties` using a dot path.
  *
- * Returns `0` when the path is missing or not a finite number.
+ * Returns `0` when the path is missing or not a finite number, and when
+ * `properties` is `null`, as GeoJSON allows.
  *
  * @see {@linkcode extractGeoJSONAggregationValues}
  */
-export function getNumericProperty(
-  props: Record<string, unknown>,
-  path: string
-): number {
+export function getNumericProperty(props: unknown, path: string): number {
   const parts = path.split('.')
-  let current: unknown = props
+  let current = props
 
   for (const part of parts) {
     if (current == null || typeof current !== 'object') {
@@ -47,15 +45,12 @@ export function clusterPropertyOutputKey(
  * @see {@linkcode SuperclusterOptions.clusterProperties}
  */
 export function extractGeoJSONAggregationValues(
-  points: Array<{ properties?: Record<string, unknown> }>,
+  points: ReadonlyArray<{ properties: unknown }>,
   configs: ClusterPropertyConfig[]
 ): number[][] {
   return points.map((feature) =>
     configs.map((config) =>
-      getNumericProperty(
-        (feature.properties ?? {}) as Record<string, unknown>,
-        config.source
-      )
+      getNumericProperty(feature.properties, config.source)
     )
   )
 }

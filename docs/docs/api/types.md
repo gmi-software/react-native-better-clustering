@@ -11,6 +11,11 @@ sidebar_position: 4
 ```tsx
 import type {
   ClusteredMapViewProps,
+  ClusterFeature,
+  GeoJSONFeature,
+  MapRegion,
+  MapView,
+  PointFeature,
   RenderClusterProps,
 } from 'react-native-better-clustering'
 ```
@@ -21,6 +26,20 @@ options (`radius`, `minPoints`, `onClusterPress`, `renderCluster`, etc.).
 `RenderClusterProps` is passed to `renderCluster`: a `ClusterFeature` plus
 `onPress`, `clusterColor`, `clusterTextColor`, `clusterFontFamily`, and
 `tracksViewChanges`.
+
+`MapView`, and the default export, are also the type of the component's `ref`.
+It is the `react-native-maps` map:
+
+```tsx
+import { useRef } from 'react'
+import MapView from 'react-native-better-clustering'
+
+const mapRef = useRef<MapView>(null)
+// <MapView ref={mapRef} />, then mapRef.current?.animateToRegion(region)
+```
+
+`ClusterFeature`, `PointFeature` and `MapRegion` are also exported from
+`/hooks`, `/clusterer`, `/engine`, `/compat` and `/geojson`.
 
 ## GeoJSON types (`/geojson`)
 
@@ -33,8 +52,93 @@ import type {
 } from 'react-native-better-clustering/geojson'
 ```
 
-Cluster properties include `cluster`, `cluster_id`, `point_count`,
-`point_count_abbreviated`, and `getExpansionRegion()`.
+| Type | Description |
+|------|-------------|
+| `PointFeature<P, Coordinates>` | A point. `P` is the type of its `properties`, and `Coordinates` the type of its coordinates: `[number, number]` unless you say otherwise |
+| `ClusterFeature<C>` | A cluster. Its properties are `cluster`, `cluster_id`, `point_count`, `point_count_abbreviated`, `getExpansionRegion()` and the fields of `C` |
+| `PointOrClusterFeature<P, C, Coordinates>` | Either of them, as queries return it. `isClusterFeature` tells them apart |
+
+### Your own GeoJSON
+
+`useClusterer`, `Clusterer` and `Supercluster` take any GeoJSON point features:
+the `Feature<Point, P>` of `@types/geojson`, readonly arrays, and properties
+declared as a `type` or an `interface`:
+
+```tsx
+import type { Feature, Point } from 'geojson'
+import type { MapDimensions } from 'react-native-better-clustering/engine'
+import { isClusterFeature } from 'react-native-better-clustering/geojson'
+import { useClusterer, type MapRegion } from 'react-native-better-clustering/hooks'
+
+interface Place {
+  id: string
+  price: number
+}
+
+function usePlaces(
+  places: readonly Feature<Point, Place>[],
+  size: MapDimensions,
+  region: MapRegion
+) {
+  const [features] = useClusterer(places, size, region)
+  return features.map((feature) =>
+    isClusterFeature(feature)
+      ? feature.properties.point_count
+      : feature.properties.price
+  )
+}
+```
+
+Points come back as the objects you passed in, never as copies, so they also
+come back with your types:
+
+- **`properties: null`.** GeoJSON allows it, and `Feature<Point>` without a
+  second type says that `properties` can be `null`. Such a point comes back with
+  `null`, and TypeScript asks you to check for it. `clusterProperties` counts it
+  as `0`.
+- **Coordinates.** In `@types/geojson` they are a `number[]`, because a position
+  can also have an altitude. They come back as that `number[]`, with the altitude
+  if there is one. The position of a cluster is always
+  `[longitude, latitude]`.
+
+`Supercluster` cannot read these types from `load()`, so name them when you
+create it. `new Supercluster<Place>()` takes coordinates typed
+`[number, number]`. For features of `@types/geojson`, say `number[]` in the
+third type. The second type is for clusters (see
+[Fields of a cluster](#fields-of-a-cluster)); `object` adds no field to them:
+
+```tsx
+import { Supercluster } from 'react-native-better-clustering/engine'
+
+const index = new Supercluster<Place, object, number[]>()
+index.load(places) // Feature<Point, Place>[]
+index.getLeaves(clusterId) // PointFeature<Place, number[]>[]
+```
+
+### Fields of a cluster
+
+A cluster has no field of your points. It has only the properties in the table
+above, and what [`clusterProperties`](#superclusteroptions) adds. Name those in
+the second type parameter of `useClusterer`, `Clusterer` or `Supercluster`:
+
+```tsx
+const [features] = useClusterer<Place, { total: number }>(places, size, region, {
+  clusterProperties: [{ source: 'price', key: 'total', reduce: 'sum' }],
+})
+// A cluster has properties.total, and reading properties.price is a type error.
+```
+
+TypeScript does not compare this type with your `clusterProperties`, so keep the
+two in step. The values are always numbers.
+
+Without the second type, a cluster is typed as if it had the fields of a point.
+They are `undefined` at runtime, unless `clusterProperties` adds a field with the
+same name. Changing that default would break existing code, so it waits for the
+next major version.
+
+When all your points have `properties: null`, always name the second type of
+`Supercluster`: `new Supercluster<null, object>()`. The hook and `Clusterer` do
+that for you.
 
 ## Engine types (`/engine`)
 
