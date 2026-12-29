@@ -252,6 +252,9 @@ const renderCluster = (cluster: RenderClusterProps) => {
 </MapView>
 ```
 
+Return `null` to hide a cluster. Its markers stay hidden too, until the cluster
+splits or [spiderfies](#markers-at-the-same-location).
+
 Cluster features include `properties.point_count`,
 `properties.point_count_abbreviated`, and
 `properties.getExpansionRegion()` for zoom-on-tap.

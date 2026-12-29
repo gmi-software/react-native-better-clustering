@@ -290,7 +290,8 @@ function ClusterMarker({
     }
     drawnAppearance.current = appearance
     if (!tracksViewChanges) {
-      markerRef.current?.redraw()
+      // Apps that mock `Marker` in their tests may have no `redraw`.
+      markerRef.current?.redraw?.()
     }
   }, [appearance, tracksViewChanges])
 
