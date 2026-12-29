@@ -60,6 +60,18 @@ const resolve = (symbol) =>
     ? checker.getAliasedSymbol(symbol)
     : symbol
 
+// Whether apps get only the type of a class, function or constant, because a
+// re-export on the way to it says `export type`.
+function isTypeOnly(symbol) {
+  while (symbol.flags & ts.SymbolFlags.Alias) {
+    if (symbol.declarations.some(ts.isTypeOnlyImportOrExportDeclaration)) {
+      return (resolve(symbol).flags & ts.SymbolFlags.Value) !== 0
+    }
+    symbol = checker.getImmediateAliasedSymbol(symbol)
+  }
+  return false
+}
+
 const queue = []
 
 // The code of a node on one line, without comments or traces of formatting. Queues the package's own
@@ -102,7 +114,14 @@ function describe(symbol) {
       shape[''] = shape[''] == null ? text : `${shape['']}; ${text}`
       continue
     }
-    const kind = ts.isClassDeclaration(node) ? 'class' : 'interface'
+    const isAbstract = node.modifiers?.some(
+      ({ kind }) => kind === ts.SyntaxKind.AbstractKeyword
+    )
+    const kind = ts.isInterfaceDeclaration(node)
+      ? 'interface'
+      : isAbstract
+        ? 'abstract class'
+        : 'class'
     const generics = node.typeParameters?.map(print).join(', ')
     const heritage = node.heritageClauses?.map(print) ?? []
     shape[''] = [
@@ -129,11 +148,12 @@ function readApi() {
       Object.fromEntries(
         checker
           .getExportsOfModule(module)
-          .map((exported) => [exported.name, resolve(exported)])
-          .filter(([, symbol]) => !symbol.declarations.some(isHidden))
-          .map(([name, symbol]) => {
+          .filter((exported) => !resolve(exported).declarations.some(isHidden))
+          .map((exported) => {
+            const symbol = resolve(exported)
             enqueue(symbol)
-            return [name, checker.symbolToString(symbol)]
+            const name = checker.symbolToString(symbol)
+            return [exported.name, isTypeOnly(exported) ? `type ${name}` : name]
           })
       )
     )
@@ -142,18 +162,22 @@ function readApi() {
   const augmentations = {}
   for (const file of program.getSourceFiles().filter(isOurs)) {
     for (const node of file.statements) {
-      if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
-        augmentations[node.name.text] = print(node.body)
-      }
+      // `declare module 'other-package'` and `declare global`.
+      if (!ts.isModuleDeclaration(node)) continue
+      const name = node.name.text
+      const text = print(node.body)
+      augmentations[name] =
+        augmentations[name] == null ? text : `${augmentations[name]}; ${text}`
     }
   }
 
   const declarations = {}
   // `print` adds to the queue while this runs.
   for (const symbol of queue) {
-    const name = checker.symbolToString(symbol)
+    let name = checker.symbolToString(symbol)
     if (declarations[name] != null) {
-      throw new Error(`Two public declarations are named ${name}.`)
+      const { fileName } = symbol.declarations.find(isOurs).getSourceFile()
+      name += ` (${path.relative(typesRoot, fileName).replaceAll(path.sep, '/')})`
     }
     declarations[name] = describe(symbol)
   }
