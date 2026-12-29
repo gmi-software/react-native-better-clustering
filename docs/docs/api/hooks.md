@@ -63,6 +63,8 @@ The index is rebuilt only when the points' coordinates, their order, or a
   changes or the index is rebuilt, for example for a new option, and then come
   back as the newest objects. A region change in the same render as the new
   `data` still returns the previous objects; the next one returns the newest.
+  Properties that change while the index is being rebuilt also show up only
+  after the next region change.
 - When the content does change, the hook keeps returning the previous clusters
   while the new index builds, then swaps to the new engine and destroys the old
   one. A `supercluster` reference you hold goes stale after that swap; use the
