@@ -9,6 +9,7 @@ import {
 } from 'bun:test'
 import { act, render } from '@testing-library/react'
 import React, { createRef, type MutableRefObject } from 'react'
+import type NativeMapView from 'react-native-maps'
 import type { Region } from 'react-native-maps'
 
 import type { GeoJSONFeature } from '../../geojson/types'
@@ -456,5 +457,17 @@ describe('MapView onRegionChangeComplete from react-native-map-clustering 3.x', 
         markers.length,
     }
     expect(typeof props.onRegionChangeComplete).toBe('function')
+  })
+
+  it('types the map ref and what the cluster callbacks receive', () => {
+    const ref = createRef<NativeMapView>()
+    const props: MapViewProps = {
+      ref,
+      // @ts-expect-error The cluster is typed, so an unknown property is an error.
+      renderCluster: (cluster) => cluster.unknown,
+      // @ts-expect-error Here too.
+      onClusterPress: (cluster) => cluster.unknown,
+    }
+    expect(props.ref).toBe(ref)
   })
 })

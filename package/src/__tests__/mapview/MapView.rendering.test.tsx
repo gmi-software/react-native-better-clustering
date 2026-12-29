@@ -172,6 +172,47 @@ describe('MapView rendering', () => {
     })
   })
 
+  it.each([null, undefined, false])(
+    'leaves out only the clusters for which renderCluster returns %p',
+    async (nothing) => {
+      const pair: TestPoint[] = [
+        { id: 'p0', latitude: 52.21, longitude: 21.0 },
+        { id: 'p1', latitude: 52.2101, longitude: 21.0001 },
+      ]
+      const seen = new Set<number>()
+      const { container } = render(
+        <Map
+          points={[...GROUP, ...pair, ...SINGLES]}
+          renderCluster={(cluster) => {
+            seen.add(cluster.properties.point_count)
+            if (cluster.properties.point_count === pair.length) {
+              // The type allows only `null`; JavaScript apps return the others.
+              return nothing as null
+            }
+            const [longitude, latitude] = cluster.geometry.coordinates
+            return (
+              <Marker
+                testID="custom-cluster"
+                coordinate={{ latitude, longitude }}
+              />
+            )
+          }}
+        />
+      )
+      await flush()
+
+      expect(renderedMarkerIds(container)).toEqual([
+        'custom-cluster',
+        's0',
+        's1',
+        's2',
+      ])
+      // No default bubble takes the place of the hidden cluster.
+      expect(clusterLabels(container)).toEqual([])
+      expect([...seen].sort()).toEqual([pair.length, GROUP.length])
+    }
+  )
+
   it('announces a default cluster bubble as a button with its marker count', async () => {
     const { getByRole } = render(<Map />)
     await flush()

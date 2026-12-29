@@ -49,19 +49,21 @@ measures the whole pipeline instead: the example app in a Release build on
 Hermes, rendering included, running this library and react-native-map-clustering
 4.0.0 through the same script. Its
 [first run](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/ios-simulator-2026-10-14/README.md),
-on the iOS Simulator, reports the time to the first markers, JS freezes, memory,
-zoom and cluster presses for 10k, 50k and 100k markers. Since
+of the 1.1.0 release candidate on the iOS Simulator, reports the time to the
+first markers, JS freezes, memory, zoom and cluster presses for 10k, 50k and
+100k markers. Since
 29 October 2026, on the
 [iOS Simulator](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/ios-simulator-2026-10-29/README.md)
 and an
 [Android emulator](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-emulator-2026-10-29/README.md),
 it also moves 20 vehicles over the markers 10 times a second, and reports how
 many updates reach the map, how late and how old the map is, and how long JS
-is blocked meanwhile. A simulator runs on the Mac's CPU, faster than a phone:
-compare the libraries, not the absolute times. On
+is blocked meanwhile. A simulator runs on the Mac's CPU: neither the times nor
+the ratios between the libraries carry over to a phone. On
 [a mid-range Android phone](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-11-02/README.md)
-(Snapdragon 720G), with 50k markers the map stays on average 0.44 s old,
-against 2.8 s with react-native-map-clustering.
+(Realme 8 Pro, Snapdragon 720G), with 50k markers the map stays on average
+0.44 s old, against 2.8 s with react-native-map-clustering. The runs since
+29 October used builds between 1.1.0 and 1.2.0.
 
 ### The hook benchmark
 
@@ -71,7 +73,8 @@ use-supercluster 1.2.0 (on supercluster 8.0.1) in the same Release build, with
 the same points and options and no map: what clustering costs the JS thread,
 not rendering. Its
 [first run](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/ios-simulator-2026-10-30/README.md),
-on the iOS Simulator, medians of 3:
+on the iOS Simulator (iPhone 17 Pro, Apple M5 Pro), with this library between
+1.1.0 and 1.2.0, medians of 3:
 
 | Points | Library | Index build, on the JS thread | Index build, until it answers queries | Each re-render, same props | Each pan | Each data change, until the new index |
 |--------|---------|------|------|------|------|------|

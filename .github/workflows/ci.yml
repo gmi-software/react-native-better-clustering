@@ -92,6 +92,12 @@ jobs:
         working-directory: package
         run: bun run build
 
+      # Fails when the built types differ from package/api.json, so a change to
+      # the public API always comes with a change to that file.
+      - name: Verify the public API
+        working-directory: package
+        run: bun run verify:api
+
       - name: Test
         working-directory: package
         run: bun run test:ci

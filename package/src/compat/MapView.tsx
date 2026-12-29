@@ -277,8 +277,8 @@ export interface ClusteredMapViewProps extends Omit<
   spiderfyMaxLeaves?: number
   /** Line color for spiderfied connector lines. */
   spiderLineColor?: string
-  /** Custom renderer for cluster markers. */
-  renderCluster?: (cluster: RenderClusterProps) => React.ReactElement
+  /** Custom renderer for cluster markers. Return `null` to hide a cluster. */
+  renderCluster?: (cluster: RenderClusterProps) => React.ReactElement | null
   /** Font family for default cluster labels. */
   clusterFontFamily?: string
   /**
@@ -984,19 +984,18 @@ const CompatMapView = forwardRef(function CompatMapView(
         : clusterColor
 
       if (renderCluster) {
-        immediate.push(
-          React.cloneElement(
-            renderCluster({
-              ...cluster,
-              onPress: () => handleClusterPress(cluster),
-              clusterColor: effectiveClusterColor,
-              clusterTextColor,
-              clusterFontFamily,
-              tracksViewChanges,
-            }),
-            { key: clusterKey }
-          )
-        )
+        const element = renderCluster({
+          ...cluster,
+          onPress: () => handleClusterPress(cluster),
+          clusterColor: effectiveClusterColor,
+          clusterTextColor,
+          clusterFontFamily,
+          tracksViewChanges,
+        })
+        // Checked at runtime too: `cluster.id === hidden && …` returns `false`.
+        if (React.isValidElement(element)) {
+          immediate.push(React.cloneElement(element, { key: clusterKey }))
+        }
         continue
       }
 

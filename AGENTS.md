@@ -28,6 +28,7 @@ A single `bun install` at the root installs every workspace (`package`, `example
 - Test (single file): `cd package && bun test src/utils/distance.test.ts` (`bun test`; mock modules with `mock.module()` before a dynamic `import()` — see CONTRIBUTING.md)
 - Build: `cd package && bun run build` (react-native-builder-bob → `lib/module` ESM + `lib/typescript` declarations)
 - Verify the npm package: `cd package && bun run verify:pack && bun run verify:exports` (both run in CI)
+- Verify the public API: `cd package && bun run build && bun run verify:api` (runs in CI). After an intended change, run `bun run verify:api --update` and commit `package/api.json`
 - Benchmark the C++ core: `cd package && bun run bench` (see `package/bench/README.md`; instruction counts need Linux and valgrind). The JS paths: `cd package && bun run bench:js`
 - Run example: `cd example && bunx expo prebuild && bunx expo run:ios` or `bunx expo run:android`
 - Example end-to-end tests: `bun run e2e:ios` or `bun run e2e:android` (e2e.com, in `example/e2e/`, against an installed Release build; see CONTRIBUTING.md). Typecheck them with `bun run e2e:typecheck`
