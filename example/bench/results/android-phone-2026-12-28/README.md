@@ -14,6 +14,7 @@ What the settings for slower phones change on a real mid-range phone. The docs p
 - Build: the example app in Release (Hermes), arm64-v8a.
 - Runs: 3 for each case, 48 in total, on 28 December 2026 between 21:30 and 23:20 UTC. All 48 finished every phase. The battery was between 54% and 100% and between 29.3 and 35.1 °C. Each file has the values in `phone`.
 - Files: `<library>-<variant>-<markers>-r<run>.json`, one run per file, as the runner wrote them. `rnbc` is this library, `rnmc` is react-native-map-clustering 4.0.0. `summarize.mjs` does not know the variants, so it would mix them: do not use it here.
+- `load` and `loadEnd` in the files are the load of the computer that ran Maestro, before and after the run (its averages over 1, 5 and 15 minutes). The app ran on the phone, so this is not the load of the phone. Four runs have a value above 60. The two of them that started under that load, `rnbc-default-50000-r3` and `rnbc-radius2-50000-r2`, are not the slowest of their three runs in the zoom or in the jumps. We did not test the effect further.
 
 ## Variants
 
@@ -35,7 +36,8 @@ What the settings for slower phones change on a real mid-range phone. The docs p
 - **Jumps to 8.1 and 9.1**: the camera jumps there without an animation. Just above a whole zoom level, the clusters have just split, so the most markers show. The table adds both jumps.
 - **Blocked**: for every gap between two frames that is longer than 50 ms, the part above 50 ms, added up until the map is quiet. So it can be longer than the move.
 - **Longest freeze**: the longest gap between two frames on the UI thread.
-- **Press**: from the press on the largest cluster until the camera stops.
+- **6 jumps to whole zooms**: the camera jumps to six whole zoom levels, one after another, without an animation. "Blocked" adds all six.
+- **Press**: from the press on the largest cluster until the camera stops. With `radius2` that is another cluster: 7,018 markers instead of 1,825. So its press time is not for the same camera move, and you cannot compare it with the others.
 
 On Android a freeze of the UI thread also delays the JS frames. So do not add "JS blocked" to "UI blocked".
 
@@ -55,8 +57,10 @@ Milliseconds, median (min–max) of 3 runs.
 | Jumps to 8.1, 9.1: longest UI freeze | 1,264 (1,157–1,339) | 323 (313–351) | 1,276 (1,154–1,286) | 1,414 (1,338–1,417) |
 | 6 jumps to whole zooms: JS blocked | 2,742 (2,573–2,801) | 653 (641–712) | 2,802 (2,633–2,810) | 2,326 (2,286–2,433) |
 | 6 jumps to whole zooms: UI blocked | 1,655 (1,542–1,666) | 392 (384–410) | 1,638 (1,549–1,678) | 2,086 (2,002–2,144) |
+| 6 jumps to whole zooms: longest UI freeze | 444 (430–455) | 162 (157–185) | 418 (415–449) | 883 (882–918) |
 | Press: until the camera stops | 1,058 (1,046–1,061) | 485 (473–539) | 1,115 (1,033–1,146) | 620 (619–622) |
 | Pan: UI blocked | 98 (16–98) | 6 (0–57) | 190 (163–215) | 94 (62–110) |
+| Pan: longest UI freeze | 77 (57–94) | 56 (45–102) | 227 (203–229) | 99 (78–100) |
 | Markers and bubbles at zoom 8.1 | 399 | 98 | 399 | 399 |
 
 `margin50`, `interval500` and `noclock` ran later, in another build of the same code with two more variants. Compare them with `noclock`:
@@ -97,9 +101,9 @@ Both libraries with the same simple bubble:
 
 ## Reading it
 
-- **A larger `radius` helps in every phase.** With `radius2` there are 98 markers and bubbles on the map at zoom 8.1 instead of 399.
-- **`settle` moves work to the end of the move.** Here both moves end on a whole zoom level, where the fewest markers show, so this is its best case. The jumps to 8.1 and 9.1 do not get faster. A pan blocks the UI thread for longer than with the default.
-- **`noanim` makes jumps and presses faster, but it does not shorten the longest freeze.** At 50,000 markers it helps little in the zoom. In the six jumps to whole zoom levels it blocks the UI thread for longer than the default: 2,086 against 1,655 ms.
+- **A larger `radius` helps in every phase**, except that its press time cannot be compared (see "Press" above). With `radius2` there are 98 markers and bubbles on the map at zoom 8.1 instead of 399.
+- **`settle` moves work to the end of the move.** Here both moves end on a whole zoom level, where the fewest markers show, so this is its best case. The jumps to 8.1 and 9.1 do not get faster. A pan blocks the UI thread for longer than with the default, and its longest freeze grows from 77 to 227 ms.
+- **`noanim` makes presses and the jumps to 8.1 and 9.1 faster, but the longest freeze can get longer.** At 50,000 markers it helps little in the zoom. In the six jumps to whole zoom levels it blocks the UI thread for longer than the default: 2,086 against 1,655 ms. The longest freeze there is twice as long: 883 against 444 ms.
 - **`interval500` does not help.** One change of the cluster level is enough to freeze the map, and the interval does not make it cheaper.
 - **react-native-map-clustering** waits until the camera stops, so it blocks the UI thread less in the zoom. It needs longer for the first markers and for the jumps.
 - The variants ran in blocks, one block after another, and we did not measure two settings together.

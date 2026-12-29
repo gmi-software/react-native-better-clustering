@@ -45,10 +45,10 @@ change how much of that work there is, and when it runs. All of them exist in
 
 | Change | What it helps | What it costs |
 |--------|---------------|---------------|
-| `radius={Dimensions.get('window').width * 0.12}`: twice the default | Everything we measured. **Start here** | Fewer and larger clusters. A press on a cluster zooms in less |
+| `radius={Dimensions.get('window').width * 0.12}`: twice the default | Zooms, jumps, pans and the first markers. **Start here** | Fewer and larger clusters. A press on a cluster zooms in less |
 | `clusterRenderMargin={50}`: half the default | Zooms and pans, less than `radius` does | Clusters just outside the screen are not ready, so a fast pan can show an empty edge for a moment |
-| `clusterUpdateIntervalMs={0}`: no updates while the map moves | A zoom, while it runs | The old clusters stay until the map stops. The work can then come as one freeze at the end |
-| `animationEnabled={false}`: no fade and no glide | The wait after a cluster press | New bubbles appear at once. The longest freeze does not get shorter |
+| `clusterUpdateIntervalMs={0}`: no updates while the map moves | A zoom, while it runs | The old clusters stay until the map stops. The work can then come as one freeze at the end. After a pan, that freeze is longer: 227 ms instead of 77 |
+| `animationEnabled={false}`: no fade and no glide | The wait after a cluster press | New bubbles appear at once. The longest freeze can get longer: 883 ms instead of 444 in jumps to whole zoom levels. Without Reanimated there is no animation, so this changes nothing |
 
 A longer `clusterUpdateIntervalMs`, such as 500, did not help in our test: one
 change of the clusters is enough to freeze the map.
@@ -66,8 +66,10 @@ for each gap between two frames, the part over 50 ms.
 | Zoom in and out: longest freeze | 1,160 | 322 | 330 | 1,235 |
 | Jump to zoom 8.1 and 9.1: blocked | 3,589 | 636 | 3,923 | 2,489 |
 | Jump to zoom 8.1 and 9.1: longest freeze | 1,264 | 323 | 1,276 | 1,414 |
-| Cluster press, until the camera stops | 1,058 | 485 | 1,115 | 620 |
+| Jumps to whole zoom levels: longest freeze | 444 | 162 | 418 | 883 |
+| Cluster press, until the camera stops | 1,058 | 485 (another cluster) | 1,115 | 620 |
 | Pan: blocked | 98 | 6 | 190 | 94 |
+| Pan: longest freeze | 77 | 56 | 227 | 99 |
 | Markers and bubbles at zoom 8.1 | 399 | 98 | 399 | 399 |
 
 Read them with care:
@@ -79,8 +81,12 @@ Read them with care:
 - **The interval result is a best case.** Both zooms ended on a whole zoom
   level, where the fewest markers show. The jumps show the other case: just
   above a whole level, the map froze for as long as with the defaults.
+- **The press times are not for the same cluster.** The test presses the largest
+  cluster. With the larger radius, that cluster had 7,018 markers instead of
+  1,825, so the camera made another move. Don't compare 485 with 1,058.
 - **No animation can also be slower.** In six jumps to whole zoom levels, the
-  map was blocked for 2,086 ms, against 1,655 ms with the defaults.
+  map was blocked for 2,086 ms, against 1,655 ms with the defaults, and the
+  longest freeze was twice as long.
 - **`clusterRenderMargin` ran in another build**, so it is not in the table. A
   margin of 50 changed the blocked time of the zoom from 4,988 to 3,396 ms, and
   the longest freeze from 1,174 to 879 ms.
