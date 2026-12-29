@@ -8,7 +8,9 @@ sidebar_position: 2
 
 ## Requirements
 
-- React Native **0.78+** with the **New Architecture** enabled.
+- React Native **0.78+** with the **New Architecture** enabled. `react-native-maps`
+  does not build with 0.89 on Android yet, see
+  [Tested versions](./compatibility.md#tested-versions).
 - `react-native-nitro-modules` 0.32.0 or newer (required).
 - `react-native-maps` 1.20.1 or newer (required).
 - `react-native-reanimated` 4.1 or a later 4.x (optional): fades and glides

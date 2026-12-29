@@ -8,7 +8,7 @@ sidebar_position: 4
 
 | Requirement | Supported |
 |-------------|-----------|
-| React Native | 0.78+ (New Architecture required) |
+| React Native | 0.78+ (New Architecture required). `react-native-maps` does not build with 0.89 on Android yet, see [Tested versions](#tested-versions) |
 | Map rendering | `react-native-maps` |
 | Expo | Development build (not Expo Go) |
 
@@ -79,11 +79,14 @@ it.
   11, and Xcode 27 needs 15.0 or newer. Set `IPHONEOS_DEPLOYMENT_TARGET` of the
   pod targets to `15.1`. The usual place is the `post_install` step of your
   `Podfile`. With this change the native code of our Expo 54 app compiled, but
-  we did not finish that Release build.
+  we did not finish that Release build. In an Expo app, `expo prebuild --clean`
+  creates the `Podfile` again and removes your change, so make the change in a
+  [config plugin](https://docs.expo.dev/config-plugins/introduction/).
 - **React Native 0.78 with Xcode 27.** It needs the change above, and one more:
   its version of the `fmt` library does not compile with the new compiler. Our
   app compiled after we set `FMT_USE_CONSTEVAL` to `0` in
-  `ios/Pods/fmt/include/fmt/base.h`.
+  `ios/Pods/fmt/include/fmt/base.h`. The change is lost when CocoaPods
+  installs `fmt` again.
 - **Reanimated 4.1.7 on Android**, with React Native 0.81.5 and 0.78.3. Our
   Release builds failed while they compiled Reanimated. The Expo 54 app failed
   in the same way without this library: `libworklets.so` was missing. We do not
