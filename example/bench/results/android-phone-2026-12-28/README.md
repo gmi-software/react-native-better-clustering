@@ -14,7 +14,7 @@ What the settings for slower phones change on a real mid-range phone. The docs p
 - Build: the example app in Release (Hermes), arm64-v8a.
 - Runs: 3 for each case, 48 in total, on 28 December 2026 between 21:30 and 23:20 UTC. All 48 finished every phase. The battery was between 54% and 100% and between 29.3 and 35.1 °C. Each file has the values in `phone`.
 - Files: `<library>-<variant>-<markers>-r<run>.json`, one run per file, as the runner wrote them. `rnbc` is this library, `rnmc` is react-native-map-clustering 4.0.0. `summarize.mjs` does not know the variants, so it would mix them: do not use it here.
-- `load` and `loadEnd` in the files are the load of the computer that ran Maestro, before and after the run (its averages over 1, 5 and 15 minutes). The app ran on the phone, so this is not the load of the phone. Four runs have a value above 60. The two of them that started under that load, `rnbc-default-50000-r3` and `rnbc-radius2-50000-r2`, are not the slowest of their three runs in the zoom or in the jumps. We did not test the effect further.
+- `load` and `loadEnd` in the files are the load of the computer that ran Maestro, before and after the run (its averages over 1, 5 and 15 minutes). The app ran on the phone, so this is not the load of the phone. Four runs have a value above 60. Two of them started under that load: `rnbc-default-50000-r3` and `rnbc-radius2-50000-r2`. Each is the slowest of its three runs in some rows and the fastest in others. We did not test the effect.
 
 ## Variants
 
@@ -101,7 +101,7 @@ Both libraries with the same simple bubble:
 
 ## Reading it
 
-- **A larger `radius` helps in every phase**, except that its press time cannot be compared (see "Press" above). With `radius2` there are 98 markers and bubbles on the map at zoom 8.1 instead of 399.
+- **A larger `radius` helps with the first markers, the zoom and the jumps.** In a pan the ranges overlap, so three runs do not show a clear gain. Its press time cannot be compared (see "Press" above). With `radius2` there are 98 markers and bubbles on the map at zoom 8.1 instead of 399.
 - **`settle` moves work to the end of the move.** Here both moves end on a whole zoom level, where the fewest markers show, so this is its best case. The jumps to 8.1 and 9.1 do not get faster. A pan blocks the UI thread for longer than with the default, and its longest freeze grows from 77 to 227 ms.
 - **`noanim` makes presses and the jumps to 8.1 and 9.1 faster, but the longest freeze can get longer.** At 50,000 markers it helps little in the zoom. In the six jumps to whole zoom levels it blocks the UI thread for longer than the default: 2,086 against 1,655 ms. The longest freeze there is twice as long: 883 against 444 ms.
 - **`interval500` does not help.** One change of the cluster level is enough to freeze the map, and the interval does not make it cheaper.
