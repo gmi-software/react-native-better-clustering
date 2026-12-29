@@ -99,7 +99,7 @@ Give each `Marker` a stable `key`, not the array index. `<Marker cluster={false}
 
 ## Features
 
-`(1.3.0+)` marks what needs version 1.3.0, the next version. If the npm badge above shows an older one, it is not released yet.
+`(1.3.0+)` marks what needs version 1.3.0. If the npm badge above shows an older one, it is not released yet.
 
 - **[Your own bubbles](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#custom-cluster-ui)** with `renderCluster`. It can [read the markers in the cluster](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#use-the-markers-in-a-cluster) with `getLeaves` (1.3.0+), or return `null` to hide them (1.3.0+).
 - **[Live data](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#live-updates).** The previous markers stay on the map while the new clusters are built.
