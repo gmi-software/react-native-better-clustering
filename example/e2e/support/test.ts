@@ -47,8 +47,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
  * with `test.skip(...needsLiveMap(platform))`.
  */
 export function needsLiveMap(platform: string): [boolean, string] {
+  const key = process.env.ANDROID_MAPS_KEY
+  if (platform === 'android' && key && key !== 'placeholder') {
+    // Misspelt, it would run a test that a dead map can only fail.
+    throw new Error(
+      'ANDROID_MAPS_KEY is `placeholder` or not set; it is not the key itself. See "End-to-end tests" in CONTRIBUTING.md.'
+    )
+  }
   return [
-    platform === 'android' && process.env.ANDROID_MAPS_KEY === 'placeholder',
+    platform === 'android' && key === 'placeholder',
     'needs a map that moves: this build has the placeholder Google Maps key',
   ]
 }

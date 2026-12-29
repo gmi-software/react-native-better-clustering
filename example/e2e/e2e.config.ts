@@ -1,14 +1,6 @@
 import { mobile } from '@e2e-dev/mobile'
 import { defineConfig } from 'e2e'
 
-// A misspelt value would run the tests that a dead map can only fail.
-const mapsKey = process.env.ANDROID_MAPS_KEY
-if (mapsKey != null && mapsKey !== 'placeholder') {
-  throw new Error(
-    'ANDROID_MAPS_KEY is `placeholder` or not set; it is not the key itself. See "End-to-end tests" in CONTRIBUTING.md.'
-  )
-}
-
 const app = { bundleId: 'com.nitromapcluster.example' }
 
 export default defineConfig({
