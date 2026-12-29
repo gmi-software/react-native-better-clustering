@@ -91,7 +91,8 @@ const HIDES = {
 }
 
 // The fields used by tools that don't read `exports`, and the condition each
-// one stands for.
+// one stands for. All are required except `module`, which the package does not
+// have today.
 const FIELDS = {
   'types': 'types',
   'react-native': 'react-native',
@@ -146,12 +147,12 @@ const NATIVE_FILE = /\.(h|hpp|c|cc|cpp|cxx|m|mm)$/
 
 const problems = []
 
-// The text of a packed file, without its `#` comment lines, or '' when it is
-// not on the disk. REQUIRED reports a build file that is gone.
+// The text of a build file without its `#` comments (but with Ruby's `#{`), or
+// '' when it is not on the disk. REQUIRED reports a build file that is gone.
 function readBuildFile(file) {
   const absolute = path.join(packageRoot, file)
   if (!fs.existsSync(absolute)) return ''
-  return fs.readFileSync(absolute, 'utf8').replace(/^\s*#.*$/gm, '')
+  return fs.readFileSync(absolute, 'utf8').replace(/(^|\s)#(?!\{).*$/gm, '')
 }
 
 // Checks one target and returns the module it leads to, such as `hooks/index`,
@@ -224,26 +225,43 @@ function checkEntry(subpath, entry) {
   return modules.default
 }
 
-// The files a relative import can lead to: Metro adds the extension in src/,
-// and the built files name the .js file.
-function importCandidates(file, specifier) {
+// The platforms Metro resolves a relative import for. Each may have its own
+// file, such as `Marker.android.tsx` next to `Marker.tsx`.
+const PLATFORMS = ['ios', 'android']
+
+// The files a relative import can lead to on one platform.
+function importCandidates(file, specifier, platform) {
   const target = path.posix.join(path.posix.dirname(file), specifier)
   if (file.startsWith('lib/typescript/')) {
-    return [target.replace(/\.js$/, '.d.ts')]
+    return [target.replace(/(\.js)?$/, '.d.ts'), `${target}/index.d.ts`]
   }
-  if (file.startsWith('lib/module/')) return [target]
-  return ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map(
-    (suffix) => target + suffix
+  // The build writes `./x.js`, but keeps `./x` when x has a platform file.
+  const extensions = file.startsWith('lib/module/') ? ['.js'] : ['.ts', '.tsx']
+  const endings = [`.${platform}`, '.native', ''].flatMap((variant) =>
+    extensions.map((extension) => variant + extension)
   )
+  return [
+    target,
+    ...endings.map((ending) => target + ending),
+    ...endings.map((ending) => `${target}/index${ending}`),
+  ]
 }
 
 function checkImports(file, text) {
   for (const { fileName } of ts.preProcessFile(text, true, true)
     .importedFiles) {
     if (!fileName.startsWith('.')) continue
-    if (!importCandidates(file, fileName).some((name) => packed.has(name))) {
+    const missing = PLATFORMS.filter(
+      (platform) =>
+        !importCandidates(file, fileName, platform).some((name) =>
+          packed.has(name)
+        )
+    )
+    if (missing.length > 0) {
+      const where =
+        missing.length < PLATFORMS.length ? ` on ${missing.join(', ')}` : ''
       problems.push(
-        `${file}: imports ${fileName}, which does not lead to a file in the package`
+        `${file}: imports ${fileName}, which does not lead to a file in the package${where}`
       )
     }
   }
@@ -263,7 +281,9 @@ function checkIncludes(file, text) {
       !packed.has(sibling) &&
       !headers.some((header) => header.endsWith(`/${name}`))
     ) {
-      problems.push(`${file}: includes ${name}, which is not in the package`)
+      problems.push(
+        `${file}: includes ${name}, which is not in the package (write <${name}> if it comes from another one)`
+      )
     }
   }
 }
@@ -315,7 +335,8 @@ for (const folder of WHOLE_FOLDERS) {
       })
     : []
   for (const entry of entries) {
-    if (!entry.isFile() || entry.name.startsWith('.')) continue
+    // npm leaves symbolic links out, so those count as missing files.
+    if (entry.isDirectory() || entry.name.startsWith('.')) continue
     const file = path
       .relative(packageRoot, path.join(entry.parentPath, entry.name))
       .replaceAll(path.sep, '/')
@@ -330,7 +351,10 @@ for (const folder of WHOLE_FOLDERS) {
 
 for (const { file, base, names, expects } of NATIVE_BUILD_FILES) {
   const named = [...readBuildFile(file).matchAll(names)].map(([, name]) =>
-    path.posix.join(base, name.replace('${CMAKE_SOURCE_DIR}/', ''))
+    path.posix.join(
+      base,
+      name.replace(/\$\{CMAKE_(CURRENT_)?SOURCE_DIR\}\//, '')
+    )
   )
   if (!named.some((name) => expects.test(name))) {
     problems.push(
@@ -346,21 +370,29 @@ for (const { file, base, names, expects } of NATIVE_BUILD_FILES) {
 
 // The top-level fields must lead to the same module as the root entry.
 const rootModules = {}
-if (manifest.exports?.['.'] == null) {
-  problems.push('package.json: exports has no "." entry')
+for (const subpath of ['.', './package.json']) {
+  if (manifest.exports?.[subpath] == null) {
+    problems.push(`package.json: exports has no "${subpath}" entry`)
+  }
 }
 for (const [subpath, entry] of Object.entries(manifest.exports ?? {})) {
   const module = checkEntry(subpath, entry)
   if (subpath === '.') rootModules['exports["."]'] = module
 }
 for (const [field, condition] of Object.entries(FIELDS)) {
-  if (field in manifest) {
-    rootModules[field] = moduleOf(
-      `package.json ${field}`,
-      condition,
-      manifest[field]
-    )
+  const target = manifest[field]
+  if (target == null) {
+    if (field !== 'module') {
+      problems.push(`package.json: has no "${field}" field`)
+    }
+    continue
   }
+  // Unlike in `exports`, the ./ is optional here.
+  rootModules[field] = moduleOf(
+    `package.json ${field}`,
+    condition,
+    typeof target === 'string' ? `./${path.posix.normalize(target)}` : target
+  )
 }
 checkSameModule('package.json', rootModules)
 
