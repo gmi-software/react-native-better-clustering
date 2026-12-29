@@ -62,8 +62,8 @@ is blocked meanwhile. A simulator runs on the Mac's CPU: neither the times nor
 the ratios between the libraries carry over to a phone. On
 [a mid-range Android phone](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-11-02/README.md)
 (Realme 8 Pro, Snapdragon 720G), with 50k markers the map stays on average
-0.44 s old, against 2.8 s with react-native-map-clustering. These runs used
-builds between 1.1.0 and 1.2.0.
+0.44 s old, against 2.8 s with react-native-map-clustering. The runs since
+29 October used builds between 1.1.0 and 1.2.0.
 
 ### The hook benchmark
 
