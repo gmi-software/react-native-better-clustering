@@ -62,7 +62,7 @@ That is it. Your `<Marker>` children, cluster props, and `react-native-maps` opt
 | App freezes on iOS with a `Modal` ([#257](https://github.com/tomekvenits/react-native-map-clustering/issues/257)) | No `LayoutAnimation` on region changes |
 | Markers of every spiderfied cluster after the first go missing ([#301](https://github.com/tomekvenits/react-native-map-clustering/issues/301)) | Each cluster spreads its own markers |
 | Wrong markers for one render after children change ([#300](https://github.com/tomekvenits/react-native-map-clustering/issues/300)) | Previous markers stay until the new index has loaded |
-| Cluster bubbles remount at each zoom step that changes their markers | A bubble keeps its key while it gains or loses markers |
+| Cluster bubbles remount at each zoom step that changes their markers | A bubble stays mounted while the first of its markers stays the same |
 | Map ref without map methods, `any`-typed `renderCluster` and `onClusterPress` in TypeScript ([#217](https://github.com/tomekvenits/react-native-map-clustering/issues/217), [#218](https://github.com/tomekvenits/react-native-map-clustering/issues/218), [#203](https://github.com/tomekvenits/react-native-map-clustering/issues/203)) | Typed |
 
 > [!CAUTION]
