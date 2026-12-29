@@ -25,7 +25,7 @@ A drop-in replacement for **[react-native-map-clustering](https://github.com/tom
 
 ## Benchmark
 
-The same app, the same markers, the same cluster bubble, both libraries with their default props. Medians of 5 runs of a Release build (Hermes), from the [device benchmark](./example/bench):
+The same app, the same markers, the same cluster bubble, both libraries with their default props, on the iOS Simulator (iPhone 17 Pro, iOS 26.5, Apple M5 Pro). This library is the 1.1.0 release candidate; the markers are spread over Poland. Medians of 5 runs of a Release build (Hermes), from the [device benchmark](./example/bench):
 
 | Markers | | First markers on the map | Longest JS freeze while mounting | JS blocked over 10 parent re-renders |
 | --- | --- | --- | --- | --- |
@@ -38,11 +38,11 @@ The same app, the same markers, the same cluster bubble, both libraries with the
 
 - **Mount.** react-native-map-clustering builds its index on the JS thread, so no touch, timer or state update runs until the first markers appear. Here the build runs on a background thread.
 - **Re-renders.** With the same markers as new inline children, react-native-map-clustering rebuilds its index on every render. This library keeps the index and every mounted marker.
-- **Zoom.** react-native-map-clustering queries four times the screen's area; at zoom 8 it renders about 3–4× as many markers and bubbles, most of them off screen.
+- **Zoom.** Both libraries look for clusters in four times the screen's area, but this one renders only the bubbles near the map. In [a later run](./example/bench/results/ios-simulator-2026-10-29/README.md), between 1.1.0 and 1.2.0, that was 102 markers and bubbles at zoom 8 against 613, with 10,000 markers on the same simulator.
 
-Measured on the iOS Simulator (iPhone 17 Pro, Apple M5 Pro) against the 1.1.0 release candidate, which runs faster than a phone: compare the libraries, not the absolute times. The [full results](./example/bench/results/ios-simulator-2026-10-14/README.md) include memory, zoom and cluster presses. They also show where this library is slower: after a cluster press, the camera settles about 0.45 s later.
+A simulator runs on the Mac's CPU, so neither these times nor the ratios between them carry over to a phone. On [a mid-range Android phone](./example/bench/results/android-phone-2026-11-02/README.md) (Realme 8 Pro, Snapdragon 720G), 50,000 markers first show after 1.1 s against 5.5 s, measured between 1.1.0 and 1.2.0. The [full simulator results](./example/bench/results/ios-simulator-2026-10-14/README.md) include memory, zoom and cluster presses, which 1.2.0 has changed since.
 
-**Coming from react-native-clusterer or use-supercluster?** At 100,000 points, `useClusterer` blocks the JS thread for 11 ms per index build, against 234 ms for react-native-clusterer 5.0.2 and 2.3 s for use-supercluster 1.2.0, and builds no index on a pan, where both rebuild theirs ([hook benchmark](./example/bench/results/ios-simulator-2026-10-30/README.md); migrating from [react-native-clusterer](https://gmi-software.github.io/react-native-better-clustering/docs/migration-clusterer) and [use-supercluster](https://gmi-software.github.io/react-native-better-clustering/docs/migration-supercluster)).
+**Coming from react-native-clusterer or use-supercluster?** At 100,000 points on the same simulator, between 1.1.0 and 1.2.0, `useClusterer` blocked the JS thread for 11 ms per index build, against 234 ms for react-native-clusterer 5.0.2 and 2.3 s for use-supercluster 1.2.0 ([hook benchmark](./example/bench/results/ios-simulator-2026-10-30/README.md)). It builds no index on a pan. react-native-clusterer does, and so does use-supercluster unless its options spell out every supercluster option (migrating from [react-native-clusterer](https://gmi-software.github.io/react-native-better-clustering/docs/migration-clusterer) and [use-supercluster](https://gmi-software.github.io/react-native-better-clustering/docs/migration-supercluster)).
 
 ## Migration
 
@@ -56,13 +56,14 @@ That is it. Your `<Marker>` children, cluster props, and `react-native-maps` opt
 
 ## Fixes over react-native-map-clustering
 
-| Issue                                                                                                                                                                                              | Status                                    |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Crash on `NaN` zoom ([#294](https://github.com/tomekvenits/react-native-map-clustering/issues/294))                                                                                                | Guarded with finite zoom fallback         |
-| `Map size can't be 0` on Android ([#285](https://github.com/tomekvenits/react-native-map-clustering/issues/285))                                                                                   | Layout-aware `fitToCoordinates`           |
-| `maxZoom` / `spiralEnabled` ignored ([#274](https://github.com/tomekvenits/react-native-map-clustering/issues/274), [#275](https://github.com/tomekvenits/react-native-map-clustering/issues/275)) | Implemented                               |
-| Unstable clusters on zoom ([#255](https://github.com/tomekvenits/react-native-map-clustering/issues/255))                                                                                          | Stable cluster references between renders |
-| Per-marker `cluster={false}` ([#297](https://github.com/tomekvenits/react-native-map-clustering/issues/297))                                                                                       | Supported                                 |
+| Issue in 4.0.0 | Here |
+| --- | --- |
+| Crash on a `NaN` zoom ([#294](https://github.com/tomekvenits/react-native-map-clustering/issues/294), [#212](https://github.com/tomekvenits/react-native-map-clustering/issues/212), [#225](https://github.com/tomekvenits/react-native-map-clustering/issues/225)) | A region without finite numbers returns no clusters |
+| App freezes on iOS with a `Modal` ([#257](https://github.com/tomekvenits/react-native-map-clustering/issues/257)) | No `LayoutAnimation` on region changes |
+| Markers of every spiderfied cluster after the first go missing ([#301](https://github.com/tomekvenits/react-native-map-clustering/issues/301)) | Each cluster spreads its own markers |
+| Wrong markers for one render after children change ([#300](https://github.com/tomekvenits/react-native-map-clustering/issues/300)) | Previous markers stay until the new index has loaded |
+| Cluster bubbles remount at each zoom step that changes their markers | A bubble stays mounted while the first of its markers stays the same |
+| Map ref without map methods, `any`-typed `renderCluster` and `onClusterPress` in TypeScript ([#217](https://github.com/tomekvenits/react-native-map-clustering/issues/217), [#218](https://github.com/tomekvenits/react-native-map-clustering/issues/218), [#203](https://github.com/tomekvenits/react-native-map-clustering/issues/203)) | Typed |
 
 > [!CAUTION]
 > Bugs in `react-native-maps` itself (ghost markers on Android, navigation crashes) may still occur. This library replaces clustering, not the map renderer.

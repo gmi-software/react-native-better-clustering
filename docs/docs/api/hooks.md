@@ -70,11 +70,14 @@ The index is rebuilt only when the points' coordinates, their order, or a
   while the new index builds, then swaps to the new engine and destroys the old
   one. A `supercluster` reference you hold goes stale after that swap; use the
   one the hook returns.
-- One build runs at a time, and every build rebuilds the whole index. When
-  `data` changes again during a build, the hook swaps to that build once it
-  loads and then builds the newest `data`, skipping the arrays in between. Data
-  that changes faster than a build loads, such as a live feed of moving
-  markers, therefore updates the clusters once per build.
+- When a few points changed, the new index is built from the previous one, and
+  only the clustering around those points is done again. See
+  [Live updates](./engine.md#live-updates) for when it builds from scratch
+  instead, for example with `minPoints` above 2.
+- One build runs at a time. When `data` changes again during a build, the hook
+  swaps to that build once it loads and then builds the newest `data`, skipping
+  the arrays in between. Data that changes faster than a build loads, such as a
+  live feed of moving markers, therefore updates the clusters once per build.
 
 If a build fails (most often because the native module is missing from the
 app binary, or because an option is outside its
