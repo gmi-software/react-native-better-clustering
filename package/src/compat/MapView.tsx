@@ -169,8 +169,11 @@ export type RenderClusterProps = ClusterFeature & {
   tracksViewChanges: boolean
   /**
    * The markers in this cluster, for a bubble that depends on what is inside
-   * it. The props of each marker, except `coordinate` and `children`, are on
-   * its `properties`. No marker is read until you call it.
+   * it. The props of each marker are on its `properties`, except `coordinate`,
+   * `children` and `cluster`. `index` is the place of the marker among the
+   * children, and `cluster_id`, `point_count`, `point_count_abbreviated` and
+   * `getExpansionRegion` are reserved for clusters: a prop with one of these
+   * names is not passed on. No marker is read until you call it.
    *
    * `limit` defaults to 10, as in supercluster. `Infinity` or `0` returns every
    * marker, which takes longer the more of them there are. A fractional
@@ -181,7 +184,7 @@ export type RenderClusterProps = ClusterFeature & {
    * never throws, and returns `[]` once the index the cluster came from is
    * gone: after the index of newer markers replaced it, after the map
    * unmounts, and in a hidden screen that shows again, until its new index has
-   * loaded.
+   * loaded. `MapView` keeps the clusters it drew until then.
    */
   getLeaves: (limit?: number, offset?: number) => PointFeature[]
 }
@@ -930,6 +933,12 @@ const CompatMapView = forwardRef(function CompatMapView(
     nearClustersRef.current = nearClusters
   })
 
+  // What `renderCluster` last drew for each cluster, `null` when nothing. Weak,
+  // so it lets go of a cluster as soon as the map does.
+  const [drawnClusters] = useState(
+    () => new WeakMap<ClusterFeature, React.ReactElement | null>()
+  )
+
   // Split rendering: everything except the default cluster bubbles is rendered
   // immediately, while the default bubbles go through `useFadePresence` so a
   // removed bubble lingers and cross-fades out as its replacements fade in.
@@ -991,6 +1000,10 @@ const CompatMapView = forwardRef(function CompatMapView(
         : leaves
     }
 
+    // A map that was hidden and shows again has clusters, but no index until its
+    // new one has loaded, so their markers cannot be read: keep what is drawn.
+    const keepDrawn = renderCluster != null && !supercluster.isLoaded
+
     for (const feature of nearClusters) {
       if (!isClusterFeature(feature)) {
         // Keeps the key `Children.toArray` gave it, so each marker stays one
@@ -1019,6 +1032,14 @@ const CompatMapView = forwardRef(function CompatMapView(
         continue
       }
 
+      const drawn = keepDrawn ? drawnClusters.get(cluster) : undefined
+      if (drawn !== undefined) {
+        if (drawn != null) {
+          immediate.push(drawn)
+        }
+        continue
+      }
+
       const clusterKey = clusterKeyOf(cluster)
       const selected =
         selectedClusterId != null &&
@@ -1040,9 +1061,14 @@ const CompatMapView = forwardRef(function CompatMapView(
         })
         // Checked at runtime too: `cluster.id === hidden && …` returns `false`.
         if (React.isValidElement(element)) {
-          immediate.push(React.cloneElement(element, { key: clusterKey }))
-        } else if (element != null && element !== false) {
-          undrawnCluster = element
+          const keyed = React.cloneElement(element, { key: clusterKey })
+          drawnClusters.set(cluster, keyed)
+          immediate.push(keyed)
+        } else {
+          drawnClusters.set(cluster, null)
+          if (element != null && element !== false) {
+            undrawnCluster = element
+          }
         }
         continue
       }
@@ -1081,6 +1107,7 @@ const CompatMapView = forwardRef(function CompatMapView(
     selectedClusterId,
     selectedClusterColor,
     renderCluster,
+    drawnClusters,
     tracksViewChanges,
     supercluster,
     spiderLeaves,

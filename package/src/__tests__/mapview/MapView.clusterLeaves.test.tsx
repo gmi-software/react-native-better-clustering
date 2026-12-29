@@ -19,12 +19,14 @@ import {
   flush,
   landHeldBuild,
   mapState,
+  mountLog,
   press,
   regionAt,
   renderedMarkerIds,
   renderedMarkers,
   resetHarness,
   settleRegion,
+  unmountsSince,
 } from './harness'
 import { CENTER, CITY_ZOOM, GROUP, SINGLES, type TestPoint } from './fixtures'
 import type { PointFeature } from '../../geojson'
@@ -204,6 +206,8 @@ describe('renderCluster getLeaves', () => {
     expect(idsOf(getLeaves(4, 3))).toEqual(all.slice(3, 7))
     expect(idsOf(getLeaves(10, 20))).toEqual(all.slice(20))
     expect(getLeaves(10, 25)).toEqual([])
+    // The same objects each time, so an app can compare or cache them.
+    getLeaves(3).forEach((leaf, i) => expect(leaf).toBe(getLeaves(3)[i]!))
     // As with `Supercluster.getLeaves`.
     expect(idsOf(getLeaves(0))).toEqual(all)
   })
@@ -287,24 +291,124 @@ describe('renderCluster getLeaves', () => {
     expect(getLeaves(NaN, NaN)).toEqual([])
   })
 
-  it('is empty between a hidden map showing again and its index', async () => {
-    const tree = (mode: 'visible' | 'hidden', color: string) => (
-      <Activity mode={mode}>
-        <Screen points={BEFORE} status="open" clusterColor={color} />
-      </Activity>
-    )
-    const { rerender } = render(tree('visible', '#111111'))
-    await flush()
-    rerender(tree('hidden', '#111111'))
-    await flush()
-    fakeClusterEngineBuilds.hold = true
-    // Another color draws the clusters again before the index is back.
-    rerender(tree('visible', '#222222'))
-    await flush()
-    expect(reads.at(-1)).toBe('0/5 ')
+  describe('while a hidden map that shows again builds its index', () => {
+    const hideAndShow = async (
+      screen: (step: string) => React.ReactNode
+    ): Promise<ReturnType<typeof render>> => {
+      const tree = (mode: 'visible' | 'hidden', step: string) => (
+        <Activity mode={mode}>{screen(step)}</Activity>
+      )
+      const result = render(tree('visible', 'before'))
+      await flush()
+      result.rerender(tree('hidden', 'before'))
+      await flush()
+      fakeClusterEngineBuilds.hold = true
+      result.rerender(tree('visible', 'after'))
+      await flush()
+      return result
+    }
 
-    await landHeldBuild()
-    expect(reads.at(-1)).toBe('5/5 open')
+    it.each([
+      ['props', (step: string) => <Screen points={BEFORE} status={step} />],
+      [
+        'color',
+        (step: string) => (
+          <Screen points={BEFORE} status="open" clusterColor={step} />
+        ),
+      ],
+    ])('keeps the clusters it drew when the %s change', async (_, screen) => {
+      const { container } = await hideAndShow(screen)
+      const start = mountLog.length
+
+      expect(renderedMarkerIds(container)).toEqual(['custom', 's0', 's1', 's2'])
+      // No renderer saw a cluster without its markers.
+      expect(reads.filter((read) => !read.startsWith('5/5 '))).toEqual([])
+      expect(handed.at(-1)!.getLeaves()).toEqual([])
+
+      await landHeldBuild()
+      expect(reads.at(-1)).toMatch(/^5\/5 /)
+      expect(renderedMarkerIds(container)).toEqual(['custom', 's0', 's1', 's2'])
+      expect(unmountsSince(start)).toEqual([])
+    })
+
+    it('draws what a changed renderCluster returns once the index is there', async () => {
+      const { container } = await hideAndShow((step) => (
+        <Screen
+          points={GROUP}
+          status="open"
+          renderCluster={({ getLeaves }) => (
+            <Marker
+              testID={`${step} ${getLeaves().length}`}
+              coordinate={CENTER}
+            />
+          )}
+        />
+      ))
+      expect(renderedMarkerIds(container)).toEqual(['before 5'])
+
+      await landHeldBuild()
+      expect(renderedMarkerIds(container)).toEqual(['after 5'])
+    })
+
+    it('keeps a cluster hidden that renderCluster left out', async () => {
+      const { container } = await hideAndShow((step) => (
+        <Screen
+          points={BEFORE}
+          status={step}
+          renderCluster={({ getLeaves }) =>
+            getLeaves().length > 0 ? null : (
+              <Marker testID="empty" coordinate={CENTER} />
+            )
+          }
+        />
+      ))
+      expect(renderedMarkerIds(container)).toEqual(['s0', 's1', 's2'])
+    })
+
+    it('draws the default clusters when renderCluster is gone', async () => {
+      const { container } = await hideAndShow((step) =>
+        step === 'before' ? (
+          <Screen points={BEFORE} status="open" />
+        ) : (
+          <Screen points={BEFORE} status="open" renderCluster={undefined} />
+        )
+      )
+      expect(clusterLabels(container)).toEqual(['5'])
+    })
+  })
+
+  it('lets go of the clusters it drew before', async () => {
+    const drawn: Array<WeakRef<object>> = []
+    const tree = (points: TestPoint[]) => (
+      <Screen
+        points={points}
+        status="open"
+        renderCluster={() => {
+          // Part of what is drawn: `MapView` clones the element itself.
+          const coordinate = { ...CENTER }
+          drawn.push(new WeakRef(coordinate))
+          return <Marker testID="custom" coordinate={coordinate} />
+        }}
+      />
+    )
+    const alive = async () => {
+      for (let i = 0; i < 5; i++) {
+        await flush()
+        Bun.gc(true)
+      }
+      return drawn.filter((ref) => ref.deref() != null).length
+    }
+    const { rerender, unmount } = render(tree(BEFORE))
+    // Each step has other markers than the last, so it builds a new index.
+    for (let i = 0; i < 20; i++) {
+      rerender(tree(i % 2 === 0 ? AFTER : BEFORE))
+      await flush()
+    }
+    // React and the engine double-buffer, so a few are still in use.
+    expect(drawn.length).toBeGreaterThan(30)
+    expect(await alive()).toBeLessThan(6)
+    unmount()
+    expect(await alive()).toBeLessThan(6)
   })
 
   it('has the markers of a map that starts hidden', async () => {
