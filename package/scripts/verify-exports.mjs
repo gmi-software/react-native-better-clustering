@@ -43,19 +43,32 @@ const TYPE_DEPENDENCIES = [
 // The first tsx block of the README's Quick start section, which must be
 // complete as it stands, plus a `cluster` marker to check that prop's type.
 function readmeQuickStart() {
-  const readme = fs.readFileSync(path.join(packageRoot, '../README.md'), 'utf8')
-  const [, afterHeading] = readme.split(/^## Quick start$/m)
-  if (afterHeading == null) {
+  const readme = fs
+    .readFileSync(path.join(packageRoot, '../README.md'), 'utf8')
+    .replaceAll('\r\n', '\n')
+  let hasSection = false
+  let inSection = false
+  let example = null
+  // Headings and whole code blocks, so a `## ` line inside a block is no heading.
+  for (const [, heading, language, code] of readme.matchAll(
+    /^## (.+)$|^```(.*)\n([\s\S]*?)^```$/gm
+  )) {
+    if (heading != null) {
+      inSection = heading === 'Quick start'
+      hasSection ||= inSection
+    } else if (inSection && language === 'tsx') {
+      example ??= code
+    }
+  }
+  if (!hasSection) {
     console.error('README.md has no "## Quick start" heading.')
     process.exit(1)
   }
-  const [section] = afterHeading.split(/^## /m)
-  const example = /^```tsx\n([\s\S]*?)^```$/m.exec(section)
   if (example == null) {
     console.error('README.md has no tsx example under "## Quick start".')
     process.exit(1)
   }
-  return `${example[1]}
+  return `${example}
 export const optedOut = <Marker cluster={false} coordinate={{ latitude: 0, longitude: 0 }} />
 
 // @ts-expect-error \`cluster\` takes a boolean, so the prop is not untyped.
@@ -252,11 +265,13 @@ console.log(JSON.stringify(out))
     for (const problem of problems) {
       console.error(`  - ${problem}`)
     }
-    process.exit(1)
+    // Not process.exit(), which would skip the cleanup in `finally`.
+    process.exitCode = 1
+  } else {
+    console.log(
+      `exports OK: ${subpaths.length} subpaths resolve under require and import; ${Object.keys(IMPORTABLE).length} imported under Node; ${TYPED.length} type-check the README's Quick start`
+    )
   }
-  console.log(
-    `exports OK: ${subpaths.length} subpaths resolve under require and import; ${Object.keys(IMPORTABLE).length} imported under Node; ${TYPED.length} type-check the README's Quick start`
-  )
 } finally {
   fs.rmSync(workDir, { recursive: true, force: true })
 }
