@@ -151,7 +151,7 @@ react-native-better-clustering/
 │   ├── cpp/              # Shared C++ clustering core (ClusterEngine)
 │   ├── android/          # Android native module (C++ via CMake)
 │   ├── bench/            # Core benchmark and its CI gate (not published)
-│   ├── scripts/          # npm package checks (verify-pack, verify-exports)
+│   ├── scripts/          # npm package checks (verify-pack, verify-exports, verify-api)
 │   ├── test/             # bun test preload (happy-dom)
 │   └── nitrogen/         # Nitrogen-generated bindings (generated, not committed)
 ├── example/              # Expo example app (CNG: ios/ and android/ are generated)
@@ -182,7 +182,20 @@ From `package/`:
 | `bun run build` | react-native-builder-bob → `lib/module` (ESM) + `lib/typescript` |
 | `bun run verify:pack` | Check what `npm pack` would publish |
 | `bun run verify:exports` | Check every `exports` subpath resolves from the packed tarball |
+| `bun run verify:api` | Compare the built public types with `package/api.json` (see [Changing the public API](#changing-the-public-api)) |
 | `bun run bench` | Benchmark the C++ core → `bench/results/latest.json` ([`package/bench/README.md`](package/bench/README.md)) |
+
+### Changing the public API
+
+`package/api.json` is a snapshot of the types the package publishes: the exports of every `exports` subpath, their props and signatures, and the package's own types they use. CI fails when the built types differ from it. After an intended change, update it and commit it in the same pull request, so the reviewer sees what apps will see:
+
+```bash
+cd package
+bun run build
+bun run verify:api --update
+```
+
+An entry that is gone, or an optional prop that became required, breaks apps and needs a major version (see [RELEASING.md](./RELEASING.md#versioning)). Members marked `@internal` are not in the snapshot. It holds types only: a changed default value or behaviour does not show up.
 
 ## Building the Native Code
 
