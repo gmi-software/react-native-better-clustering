@@ -15,8 +15,23 @@ import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 /** The original demo: 2,000 static markers, all inside the initial region. */
 export function BasicScreen() {
   const engineRef = useEngineBuildCounter()
-  const points = useMemo(() => generatePoints(2000, POLAND_BOUNDS, 1), [])
   const [visiblePoints, setVisiblePoints] = useState(0)
+
+  // Built once: new children on every status update would make `MapView`
+  // convert and compare every marker again.
+  const markers = useMemo(
+    () =>
+      generatePoints(2000, POLAND_BOUNDS, 1).map((point) => (
+        <CountedMarker
+          key={point.id}
+          coordinate={{
+            latitude: point.latitude,
+            longitude: point.longitude,
+          }}
+        />
+      )),
+    []
+  )
 
   return (
     <>
@@ -29,15 +44,7 @@ export function BasicScreen() {
         style={styles.map}
         superClusterRef={engineRef}
       >
-        {points.map((point) => (
-          <CountedMarker
-            key={point.id}
-            coordinate={{
-              latitude: point.latitude,
-              longitude: point.longitude,
-            }}
-          />
-        ))}
+        {markers}
       </MapView>
       <ControlPanel>
         <StatusText testID="visible-points">
