@@ -25,19 +25,32 @@ Maps visible clustered features to React elements via `renderItem`.
   data={geoJsonPoints}
   region={region}
   mapDimensions={{ width: mapWidth, height: mapHeight }}
-  options={{ radius: 40, minPoints: 2, maxZoom: 20 }}
+  options={{
+    radius: 40,
+    minPoints: 2,
+    maxZoom: 20,
+    // Gives each cluster the smallest `id` of its points, for the key below.
+    clusterProperties: [{ source: 'id', reduce: 'min' }],
+  }}
   renderItem={(feature) => (
     <MyMarker
       key={
         isClusterFeature(feature)
-          ? `cluster-${feature.properties.cluster_id}`
-          : `point-${feature.properties.id}`
+          ? `cluster-${feature.properties.id}`
+          : `point-${feature.properties?.id}`
       }
       feature={feature}
     />
   )}
 />
 ```
+
+Don't use `cluster_id` as the key: it changes when the data changes (see
+[Cluster ids](./engine.md#cluster-ids)). The smallest `id` stays the same while
+that point stays in the cluster. This works only when every point has its own
+**number** as `properties.id`. An id that is not a number counts as `0`, so
+several clusters would get the same key. For other ids, use the hook: its
+[marker key](./hooks.md#marker-keys) works with strings too.
 
 | Prop | Type | Description |
 |------|------|-------------|

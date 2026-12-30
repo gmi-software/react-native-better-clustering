@@ -102,6 +102,10 @@ carry over; `getTile` has no equivalent.
 + const OPTIONS = { radius: 40, minZoom: 0, maxZoom: 16, viewportTileSize: 128 }
 ```
 
+`featureKey` is your own function that returns the React `key`. If it uses
+`cluster_id`, change it: the id of a cluster changes when the points change. See
+[Marker keys](./api/hooks.md#marker-keys).
+
 Keep `points` in `useMemo` or state. A new array with the same coordinates in
 the same order, and the same [`clusterProperties`](#map-and-reduce) values if
 you use them, keeps the index, but the hook still compares every point with
