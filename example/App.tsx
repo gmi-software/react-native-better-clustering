@@ -5,10 +5,14 @@ import { prepareHostedRun } from './src/bench/hostedRun'
 import { startStats } from './src/hud/stats'
 import { ScenarioMenu } from './src/ScenarioMenu'
 import { ScenarioScreen } from './src/ScenarioScreen'
-import { SCENARIOS } from './src/scenarios'
+import { SCENARIOS, SHOWCASE } from './src/scenarios'
+import { readShowcaseLaunch } from './src/showcase/launch'
 
 export default function App() {
-  const [scenarioId, setScenarioId] = useState<string | null>(null)
+  // A screen recording launches the app straight into the showcase.
+  const [scenarioId, setScenarioId] = useState<string | null>(() =>
+    readShowcaseLaunch() == null ? null : SHOWCASE.id
+  )
   const scenario = SCENARIOS.find(({ id }) => id === scenarioId)
 
   const open = (id: string) => {
@@ -25,7 +29,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={scenario?.fullScreen ? 'light' : 'dark'} />
       {scenario == null ? (
         <ScenarioMenu onOpen={open} />
       ) : (

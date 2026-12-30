@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { colors, radius } from '../theme'
 
 /** The panel under a scenario's map. */
 export function ControlPanel({ children }: { children: ReactNode }) {
@@ -72,7 +73,12 @@ export function Toggle({
   return (
     <View style={styles.toggle}>
       <Text style={styles.text}>{label}</Text>
-      <Switch onValueChange={onValueChange} testID={testID} value={value} />
+      <Switch
+        onValueChange={onValueChange}
+        testID={testID}
+        trackColor={{ true: colors.brand }}
+        value={value}
+      />
     </View>
   )
 }
@@ -94,11 +100,13 @@ export function StatusText({
 
 const styles = StyleSheet.create({
   panel: {
-    gap: 8,
-    padding: 12,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D1D5DB',
-    backgroundColor: '#FFFFFF',
+    borderTopColor: colors.line,
+    backgroundColor: colors.surface,
   },
   row: {
     flexDirection: 'row',
@@ -107,36 +115,35 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   button: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 6,
-    backgroundColor: '#0F52FF',
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandSoft,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   buttonLabel: {
-    color: '#FFFFFF',
+    color: colors.brand,
     fontSize: 14,
     fontWeight: '600',
   },
   chip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#9CA3AF',
+    borderRadius: radius.pill,
+    backgroundColor: colors.canvas,
   },
   chipSelected: {
-    borderColor: '#0F52FF',
-    backgroundColor: '#0F52FF',
+    backgroundColor: colors.brand,
   },
   chipLabel: {
-    color: '#111827',
+    color: colors.text,
     fontSize: 14,
+    fontWeight: '500',
   },
   chipLabelSelected: {
-    color: '#FFFFFF',
+    color: colors.onBrand,
   },
   toggle: {
     flexDirection: 'row',
@@ -144,7 +151,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   text: {
-    color: '#111827',
+    color: colors.text,
     fontSize: 14,
     fontVariant: ['tabular-nums'],
   },
