@@ -1,6 +1,24 @@
 # Example app
 
-An Expo app with a menu of scenarios that exercise real-world usage of `react-native-better-clustering`. A dev HUD on each one shows JS FPS, clusters, mounted markers, marker mounts and engine builds; **Hide HUD** in the header takes it off the map. The datasets are seeded, so every run sees the same markers.
+An Expo app for `react-native-better-clustering`. It opens on a menu: the **Showcase** first, then scenarios that exercise real-world usage, each with a dev HUD (JS FPS, clusters, mounted markers, marker mounts, engine builds; **Hide HUD** in the header takes it off the map). The datasets are seeded, so every run sees the same markers.
+
+### Showcase
+
+A places map as an app would build it: 50,000 places in Polish cities arrive, filters replace them, and 24 couriers drive between them four times a second. It shows the number of places, how long the library took to index their last change, and the frame rate of the JS thread.
+
+**⋯** opens the options:
+
+- **Library** runs the same screen on react-native-map-clustering 4.0.0, for a comparison on your own device.
+- **Places**: 10,000, 50,000 or 100,000.
+- **Play by itself** plays a script: the places load, three filters, then the couriers; or a camera tour into Warsaw.
+
+For a screen recording, the launch argument `-showcase <library>:<places>:<script>` opens the app on the showcase and starts the script after six seconds, so nobody taps while it is recorded (iOS only):
+
+```bash
+xcrun simctl launch booted com.nitromapcluster.example -showcase rnmc:100000:demo
+```
+
+`<library>` is `rnbc` (this library) or `rnmc`, and `<script>` is `demo` or `tour`.
 
 ### Basics
 

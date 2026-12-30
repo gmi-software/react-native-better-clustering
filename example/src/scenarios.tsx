@@ -10,12 +10,18 @@ import { LargeDatasetScreen } from './screens/LargeDatasetScreen'
 import { LiveDataScreen } from './screens/LiveDataScreen'
 import { LiveFleetScreen } from './screens/LiveFleetScreen'
 import { ParentStateScreen } from './screens/ParentStateScreen'
+import { ShowcaseScreen } from './showcase/ShowcaseScreen'
 
 export interface Scenario {
   /** Stable: the end-to-end tests open a scenario by `scenario-<id>`. */
   id: string
   title: string
   description: string
+  /**
+   * Draws the whole screen, with its own way back: no header and no dev HUD
+   * over it.
+   */
+  fullScreen?: boolean
   render: () => ReactElement
 }
 
@@ -25,6 +31,16 @@ export interface Section {
   id: string
   title: string
   scenarios: Scenario[]
+}
+
+/** The demo the menu leads with, above the sections. */
+export const SHOWCASE: Scenario = {
+  id: 'showcase',
+  title: 'Showcase',
+  description:
+    'A places map with 50,000 markers: filters, couriers that move, and a switch to react-native-map-clustering.',
+  fullScreen: true,
+  render: () => <ShowcaseScreen />,
 }
 
 export const SECTIONS: Section[] = [
@@ -125,4 +141,7 @@ export const SECTIONS: Section[] = [
   },
 ]
 
-export const SCENARIOS = SECTIONS.flatMap(({ scenarios }) => scenarios)
+export const SCENARIOS = [
+  SHOWCASE,
+  ...SECTIONS.flatMap(({ scenarios }) => scenarios),
+]

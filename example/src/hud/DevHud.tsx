@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { colors, mono, radius } from '../theme'
 import { resetStats, stats } from './stats'
 
 const SAMPLE_INTERVAL_MS = 500
@@ -80,26 +81,30 @@ export function DevHud() {
 const styles = StyleSheet.create({
   hud: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(17, 24, 39, 0.82)',
+    top: 10,
+    right: 10,
+    gap: 2,
+    padding: 10,
+    borderRadius: radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.nightLine,
+    backgroundColor: colors.night,
   },
   line: {
-    color: '#F9FAFB',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
+    color: colors.nightText,
+    fontFamily: mono,
+    fontSize: 11.5,
   },
   reset: {
     marginTop: 6,
-    paddingVertical: 4,
-    borderRadius: 4,
-    backgroundColor: 'rgba(249, 250, 251, 0.18)',
+    paddingVertical: 5,
+    borderRadius: radius.small,
+    backgroundColor: 'rgba(141, 180, 255, 0.16)',
   },
   resetLabel: {
-    color: '#F9FAFB',
-    fontSize: 12,
+    color: colors.nightText,
+    fontSize: 11.5,
+    fontWeight: '600',
     textAlign: 'center',
   },
 })

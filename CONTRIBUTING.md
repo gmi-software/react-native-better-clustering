@@ -109,7 +109,7 @@ Then, from the repository root or from `example/`:
 | Command | What it runs |
 | --- | --- |
 | `bun run e2e:ios`, `bun run e2e:android` | Every test on one platform |
-| `bun run e2e:smoke --target ios` | The tests tagged `smoke`, which need no moving map: Basic, Parent state and Live data |
+| `bun run e2e:smoke --target ios` | The tests tagged `smoke`, which need no moving map: Showcase, Basic, Parent state and Live data |
 | `bun run e2e:full` | Every test on both platforms at the same time |
 | `bun run e2e` | Every test on one platform after the other |
 | `bun run e2e:ios tests/basic.e2e.ts` | One file |
