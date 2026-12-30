@@ -1,6 +1,21 @@
 import type { ClusterPropertyConfig } from '../engine/types'
 
 /**
+ * Every path read so far, split. An app names its paths in its code, so there
+ * are only a few, while each is read once per point of every index build.
+ */
+const pathSegments = new Map<string, string[]>()
+
+function segmentsOf(path: string): string[] {
+  let segments = pathSegments.get(path)
+  if (segments === undefined) {
+    segments = path.split('.')
+    pathSegments.set(path, segments)
+  }
+  return segments
+}
+
+/**
  * Reads a finite numeric value from nested GeoJSON `properties` using a dot path.
  *
  * Returns `0` when the path is missing or not a finite number, and when
@@ -9,10 +24,9 @@ import type { ClusterPropertyConfig } from '../engine/types'
  * @see {@linkcode extractGeoJSONAggregationValues}
  */
 export function getNumericProperty(props: unknown, path: string): number {
-  const parts = path.split('.')
   let current = props
 
-  for (const part of parts) {
+  for (const part of segmentsOf(path)) {
     if (current == null || typeof current !== 'object') {
       return 0
     }
@@ -33,7 +47,7 @@ export function clusterPropertyOutputKey(
   if (config.key != null && config.key.length > 0) {
     return config.key
   }
-  const segments = config.source.split('.')
+  const segments = segmentsOf(config.source)
   return segments[segments.length - 1] ?? config.source
 }
 
