@@ -97,8 +97,9 @@ it.
 - **A map across the 180° meridian on Android.** `react-native-maps` reports a
   negative `longitudeDelta` there. If you pass that region back, in the `region`
   prop or to `animateToRegion`, the map can jump to longitude 0°. To avoid it,
-  add 360 to a negative `longitudeDelta` first. We found this in the code of
-  `react-native-maps` 1.27.2 and 1.29.11, and did not confirm it on a device.
+  add 360 to a negative `longitudeDelta` first. We saw this on an emulator with
+  `react-native-maps` 1.29.11, and 1.27.2 has the same code
+  ([#6095](https://github.com/react-native-maps/react-native-maps/issues/6095)).
 
 ## Migrate from react-native-map-clustering
 
