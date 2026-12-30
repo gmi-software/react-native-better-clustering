@@ -9,8 +9,10 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
-  # Rehearsal against the current branch. Always a dry run: it validates the
-  # version and the full gate without tagging or publishing anything.
+  # Rehearsal against the chosen branch. Always a dry run: it validates the
+  # version and the full gate without tagging or publishing anything. Only a
+  # rehearsal may run on a branch other than main, such as the release pull
+  # request.
   workflow_dispatch:
 
 concurrency:
@@ -18,10 +20,63 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs first, so a tag on the wrong commit stops before the native build. It
+  # accepts the commits that pull requests put on main, and no commit of a merged
+  # branch, because the required checks ran for the pull request as a whole. This
+  # stops mistakes, not an attacker: GitHub runs the workflow file of the tagged
+  # commit, so an older commit has no guard, and a new one can change it.
+  #
+  # The job has no `if:`. A skipped job would skip the jobs that need it too, and
+  # a rehearsal has to reach them.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history of every branch: the check needs origin/main and all
+          # commits between it and the tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the commit is on main
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # HEAD is always a commit, also when the tag is annotated.
+          commit="$(git rev-parse --verify 'HEAD^{commit}')"
+          if [ "$(git rev-parse --is-shallow-repository)" != 'false' ]; then
+            echo "::error::The checkout has no full history, so the commit can't be checked. Keep fetch-depth: 0."
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet 'refs/remotes/origin/main^{commit}' >/dev/null; then
+            echo "::error::origin/main is missing from the checkout, so the commit can't be checked."
+            exit 1
+          fi
+
+          # --first-parent leaves out the commits that a merge commit brought in.
+          history="$(git rev-list --first-parent refs/remotes/origin/main)" || {
+            echo "::error::git could not list the commits of origin/main."
+            exit 1
+          }
+          if grep -qxF "$commit" <<< "$history"; then
+            echo "$REF_NAME ($commit) is on main."
+          elif [ "$EVENT_NAME" = 'push' ]; then
+            echo "::error::$REF_NAME points at $commit, which is not on main. Nothing was published. Delete the tag, merge the change into main, and tag the commit that the merge created on main."
+            exit 1
+          else
+            echo "::warning::$REF_NAME ($commit) is not on main. The rehearsal continues, but a version tag on this commit would be refused."
+          fi
+
   # Native pull request runs are `paths:`-filtered and advisory; this is what
   # actually stops a broken native build from being published. It builds the
   # Release configuration, including the 32-bit Android ABI.
   native:
+    needs: [guard]
     permissions:
       contents: read
     uses: ./.github/workflows/native-build.yml
@@ -29,7 +84,7 @@ jobs:
       configuration: release
 
   release:
-    needs: [native]
+    needs: [guard, native]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

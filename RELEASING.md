@@ -14,21 +14,37 @@ matching tag afterwards triggers the publish.
 **1. Smoke-test the example app** on both platforms from an up-to-date `main`
 (see the [checklist](#manual-smoke-test) below).
 
-**2. Open a release pull request.** Bump the version:
+**2. Open a release pull request.** It changes three files:
+
+- `package/package.json`: the new version.
+- `bun.lock`: the same version. `bun install` writes it.
+- `SECURITY.md`: the table of supported versions. Change it for a new minor or
+  major version. A patch release leaves it as it is.
 
 ```bash
 cd package
-npm version 1.1.0 --no-git-tag-version
+npm version 1.1.0 --no-git-tag-version --no-workspaces-update
+cd ..
+bun install
 ```
 
-Open a pull request titled `chore(release): 1.1.0` with that change, then review
-and merge it as usual.
+`--no-workspaces-update` keeps npm away from the dependencies, which Bun manages.
+Without it, npm writes the version and then fails.
+
+Open a pull request titled `chore(release): 1.1.0` with these changes, then
+review and merge it as usual.
 
 **3. Rehearse.** Run the **Release** workflow manually from the Actions tab on
 `main`. A manual run is always a dry run: it validates the version and runs the
 full gate — including the native Release build — without publishing.
 
-**4. Push the tag.**
+You can also rehearse from another branch, for example the release pull request.
+The run then warns that its commit is not on `main`, and continues. The version
+in `package/package.json` must not be on npm yet, or the run fails after the
+native build. Only a tag can publish, and a tag must be on `main`.
+
+**4. Push the tag.** Tag the commit that the merge created on `main`, not a
+commit of the pull request's branch.
 
 ```bash
 git checkout main && git pull
@@ -38,18 +54,36 @@ git push origin v1.1.0
 
 The workflow then:
 
-1. builds the native code in the Release configuration (iOS; Android `arm64-v8a`
+1. verifies the tagged commit is on `main`, and stops if it is not,
+2. builds the native code in the Release configuration (iOS; Android `arm64-v8a`
    and `armeabi-v7a`),
-2. verifies the tag matches `package/package.json` and that the version is not
+3. verifies the tag matches `package/package.json` and that the version is not
    already on npm,
-3. runs codegen, lint, format check, typecheck, build, tests, and the package
+4. runs codegen, lint, format check, typecheck, build, tests, and the package
    content and exports checks,
-4. publishes to npm with provenance, and
-5. creates the GitHub Release with notes generated from the conventional commits
+5. publishes to npm with provenance, and
+6. creates the GitHub Release with notes generated from the conventional commits
    since the last tag.
 
 The iOS podspec reads its version from `package.json`, so there is no second
 version to keep in sync.
+
+### If the tag is not on `main`
+
+The workflow stops at the `guard` job. Nothing was built or published. Delete
+the tag, merge the change into `main`, and tag again:
+
+```bash
+git push --delete origin v1.1.0
+git tag -d v1.1.0
+```
+
+GitHub runs the workflow file of the tagged commit, which has two effects:
+
+- The check exists only in commits made after it was added. A tag on an older
+  commit, or on a branch without the check, is not stopped.
+- The check stops mistakes, not an attacker. A person who can push a tag can also
+  push a commit without the check.
 
 ## Versioning
 
@@ -72,6 +106,10 @@ Tagging `v1.2.0-rc.1` publishes under the `rc` dist-tag rather than `latest`, so
 `npm install react-native-better-clustering` is unaffected, and the GitHub
 Release is marked as a pre-release. release-it derives both from the version
 itself.
+
+The steps are the same as for a normal release: the version goes through a pull
+request, and the tag must be on `main`. To try a branch without publishing, give
+it a version that is not on npm yet and [rehearse](#cutting-a-release) from it.
 
 Consumers opt in explicitly:
 
