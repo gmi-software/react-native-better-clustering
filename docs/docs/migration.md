@@ -86,7 +86,18 @@ no `getTile`, and it changes at different times:
 - With `clusteringEnabled={false}`, and after the map unmounts, `current` is
   `null`.
 
-Whenever `current` is not `null`, it is loaded and ready to query.
+Whenever `current` is not `null`, it is loaded and ready to query. Query it in
+event handlers, not while rendering: `MapView` sets it after the render, so in
+`renderCluster` it is still `null`, or belongs to the previous markers. To draw a
+cluster from the markers in it, call `getLeaves` of the cluster instead (1.3.0+):
+
+```diff
+  const renderCluster = (cluster) => {
+-   const markers = superClusterRef.current.getLeaves(cluster.id, Infinity)
++   const markers = cluster.getLeaves(Infinity)
+```
+
+See [Use the markers in a cluster](./api/mapview.md#use-the-markers-in-a-cluster).
 
 ## Known fixes over react-native-map-clustering
 
