@@ -169,4 +169,16 @@ describe('stabilizeClusterFeatures', () => {
       previous
     )
   })
+
+  it('does not reuse a point that moved, though its feature id is the same', () => {
+    const at = (longitude: number): PointFeature<null> => ({
+      type: 'Feature',
+      id: 1,
+      geometry: { type: 'Point', coordinates: [longitude, 52.2] },
+      properties: null,
+    })
+    const moved = at(21.01)
+
+    expect(stabilizeClusterFeatures([at(21)], [moved])[0]).toBe(moved)
+  })
 })
