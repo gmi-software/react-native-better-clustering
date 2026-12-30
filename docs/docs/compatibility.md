@@ -59,6 +59,13 @@ Reanimated. A new app with Expo 56 is not tested on Android, but this
 repository's example app uses Expo 56, and CI compiles the library in it for
 both platforms.
 
+On 30 December 2026 we also ran the end-to-end tests of the example app with the
+code of version 1.3.0 and Expo 58: React Native 0.88.2, `react-native-maps`
+1.29.11, Nitro 0.37.2 and Reanimated 4.7.1. All 19 pass in Release builds on the
+iOS Simulator with Apple Maps, and on a phone with Android 13, Google Maps and
+the two R8 rules. On the phone we also checked that the clusters look right on
+the map.
+
 Expo SDK 59 is not released yet and we did not test it. Its preview on npm uses
 React Native 0.89.1 and `react-native-maps` 1.29.11. That is the pair that fails
 on Android in the first row, so expect the same error.
