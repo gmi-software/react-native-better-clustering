@@ -14,7 +14,7 @@ ceiling. Where each step runs decides what a large dataset costs.
 | Step | Where it runs | When |
 |------|---------------|------|
 | Turning `<Marker>` children into points, and comparing them with the previous points | JS thread | Each render with new children |
-| Packing the points into a buffer and copying them into the engine (`setPoints`) | JS thread; the copy is a synchronous native call | When markers are added, removed, moved or reordered |
+| Packing the points into a buffer and copying them into the engine (`setPoints`) | JS thread; the copy is a synchronous native call | When markers are added, removed, moved or reordered. After the first such update, only the markers that changed are packed again; all of them are copied |
 | Building the index | A background thread | After each copy; when a few markers moved and `minPoints` is 2 or less, only around them (see [live updates](./api/engine.md#live-updates)) |
 | Finding the clusters in the region (`getClusters`) | JS thread, a synchronous native call | Each region update; while the map moves, as often as [`clusterUpdateIntervalMs`](./api/mapview.md#updates-while-the-map-moves) allows; after a cluster press, once the camera settles |
 | Reading a cluster's markers (`getLeaves`) | JS thread, a synchronous native call | On a cluster press with `onClusterPress`, for spiderfy, and each time `renderCluster` calls `getLeaves` (1.3.0+) |
@@ -26,7 +26,8 @@ ceiling. Where each step runs decides what a large dataset costs.
 - **Building.** react-native-map-clustering builds its supercluster index on
   the JS thread. Here, turning the children into points, packing them and
   copying them into the engine run there, but the build does not. Those steps
-  still grow with the number of markers.
+  still grow with the number of markers, though an update that changes a few
+  markers packs only those.
 - **Querying.** A query blocks the JS thread for as long as it takes, and
   returns only the features in the region.
 - **Rendering is the ceiling.** Each visible marker and cluster is a native map
