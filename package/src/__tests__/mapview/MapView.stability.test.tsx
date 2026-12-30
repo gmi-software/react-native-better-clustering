@@ -885,3 +885,43 @@ describe('Marker cluster prop (#14)', () => {
     expect(consoleError).not.toHaveBeenCalled()
   })
 })
+
+describe('MapView live updates', () => {
+  it('shows after each update what a new map shows', async () => {
+    const [moving, ...others] = SINGLES as [TestPoint, ...TestPoint[]]
+    const at = (longitude: number): TestPoint => ({ ...moving, longitude })
+    const statics = [...GROUP, ...others]
+    const updates: TestPoint[][] = [
+      [...statics, at(21.03)],
+      // Into the group, then out again.
+      [...statics, at(CENTER.longitude)],
+      [...statics, at(21.005)],
+      // Joined by another, both ahead of the ones that stay, then alone.
+      [at(21.03), EXTRA, ...statics],
+      [...statics.slice(1), at(21.03)],
+      // The same place as another marker, and no place at all.
+      [...statics, { ...others[0]!, id: moving.id }],
+      [...statics, at(NaN)],
+      [...statics, at(21.03)],
+    ]
+    const warn = spyOn(console, 'warn').mockImplementation(() => {})
+    const live = render(<Map points={[...statics, moving]} />)
+    await flush()
+
+    for (const points of updates) {
+      live.rerender(<Map points={points} />)
+      await flush()
+      const fresh = render(<Map points={points} />)
+      await flush()
+
+      expect(renderedMarkerIds(live.container).sort()).toEqual(
+        renderedMarkerIds(fresh.container).sort()
+      )
+      expect(clusterLabels(live.container).sort()).toEqual(
+        clusterLabels(fresh.container).sort()
+      )
+      fresh.unmount()
+    }
+    warn.mockRestore()
+  })
+})

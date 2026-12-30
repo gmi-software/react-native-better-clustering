@@ -92,6 +92,13 @@ export interface ClusterIndexOptions extends UseClustererOptions {
    * is off. Defaults to `false`.
    */
   paused?: boolean
+  /**
+   * Whether nothing ever changes a feature of `data` in place, as the compat
+   * `MapView` knows of the ones it makes from markers. An update then skips the
+   * features it shares with the last one without reading them. Defaults to
+   * `false`: an app may change its own.
+   */
+  featuresNeverChange?: boolean
 }
 
 const NO_FEATURES: never[] = []
@@ -184,6 +191,7 @@ export function useClusterIndex<
     viewportTileSize,
     stopAtMaxZoom = false,
     paused = false,
+    featuresNeverChange = false,
     onError,
   } = options ?? {}
 
@@ -335,7 +343,12 @@ export function useClusterIndex<
     // From the active index: when few points moved, only the clustering
     // around them is done again. From `points`, not `indexed`: the content is
     // the same, and the first query then returns the newest points.
-    next.loadAsyncFrom(points, activeRef.current?.supercluster ?? null).then(
+    const load = next.loadAsyncFrom(
+      points,
+      activeRef.current?.supercluster ?? null,
+      featuresNeverChange
+    )
+    load.then(
       () => {
         buildingRef.current = false
         // Unmounted or hidden: build again if this shows again.

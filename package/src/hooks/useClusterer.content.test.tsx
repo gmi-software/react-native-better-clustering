@@ -827,6 +827,33 @@ describe('useClusterer with an array changed in place and copied', () => {
     }
   )
 
+  // From the second update on, a build reuses what the last one packed.
+  it('sees points changed in place next to one that moved, on every update', async () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {})
+    const { list, latest, set } = createList(points())
+    await flush()
+    const longitudes = () =>
+      latest()[1]
+        .getClusters([-180, -90, 180, 90], 20)
+        .map((feature) => feature.geometry.coordinates[0]!)
+        .sort((a, b) => a - b)
+
+    for (const longitude of [-122.41, -122.43, NaN, -122.44, -122.45]) {
+      list[0]!.geometry.coordinates[0] = longitude
+      const moved = longitude || -122.39
+      list[2] = point('c', moved + 0.001, 37.79)
+      await set([...list])
+
+      const expected = list.map((item) => item.geometry.coordinates[0]!)
+      expect(longitudes()).toEqual(
+        expected.filter((x) => !Number.isNaN(x)).sort((a, b) => a - b)
+      )
+    }
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(6)
+    warn.mockRestore()
+  })
+
   it('settles in StrictMode with a new copy in every render', async () => {
     const list = points()
     let renders = 0

@@ -12,6 +12,7 @@ import type { ClusterEngine } from '../specs/ClusterEngine.nitro'
 import type { EngineClusterNode } from '../specs/EngineClusterNode'
 import type { MapRegion } from '../types'
 import { packPointFeatures } from '../utils/packPoints'
+import { repackPoints, type PackedPointsState } from '../utils/repackPoints'
 import {
   aggregatedPropsFromValues,
   extractGeoJSONAggregationValues,
@@ -64,9 +65,15 @@ export class Supercluster<
   Coordinates extends PointCoordinates = [number, number],
 > {
   private engine: ClusterEngine | null = null
-  private loadedFeatures: PointFeature<P, Coordinates>[] = []
+  private loadedFeatures: ReadonlyArray<PointFeature<P, Coordinates>> = []
   /** The array `loadedFeatures` was taken from. */
   private loadedPoints: ReadonlyArray<PointFeature<P, Coordinates>> = []
+  /**
+   * What the engine was given, for the next load to write only what changed.
+   * Kept from the second load of a chain on (see `loadAsyncFrom`), so a map
+   * whose points never change holds no buffer.
+   */
+  private packed: PackedPointsState | null = null
   private readonly minLeafIndices = new WeakMap<ClusterFeature<C>, number>()
   private readonly featureIds = new WeakMap<
     PointFeature<P, Coordinates> | ClusterFeature<C>,
@@ -147,14 +154,22 @@ export class Supercluster<
    * {@linkcode Supercluster.loadAsync loadAsync}, building the native index
    * from the one `previous` has loaded where it can: when few points moved
    * since, only the clustering around them (see `ClusterEngine.buildAsyncFrom`).
-   * The index is the one `loadAsync` builds.
+   * The index is the one `loadAsync` builds. Points are packed into the buffer
+   * `previous` was loaded from, and only those that differ are written, so
+   * `previous` hands it over: another load from it packs every point again.
+   *
+   * @param points - With a `previous`, an array that nothing changes later: it
+   *   is kept without a copy.
+   * @param featuresNeverChange - Whether nothing changes a feature in place, so
+   *   the same object as in `previous` needs no second look.
    *
    * @internal `useClusterer` and the compat `MapView` load each new version
    * of their data this way, from the instance that serves queries meanwhile.
    */
   async loadAsyncFrom(
     points: ReadonlyArray<PointFeature<P, Coordinates>>,
-    previous: Supercluster<P, C, Coordinates> | null
+    previous: Supercluster<P, C, Coordinates> | null,
+    featuresNeverChange = false
   ): Promise<this> {
     this.throwIfDestroyed()
 
@@ -164,7 +179,7 @@ export class Supercluster<
       )
     }
 
-    const engine = this.prepareEngine(points)
+    const engine = this.prepareEngine(points, previous, featuresNeverChange)
     this.engine = engine
     this.building = true
     // Read by the native call below, so `previous` may be destroyed after.
@@ -246,6 +261,7 @@ export class Supercluster<
     this.engine = null
     this.loadedFeatures = []
     this.loadedPoints = []
+    this.packed = null
 
     if (engine != null && !this.building) {
       engine.dispose()
@@ -473,22 +489,17 @@ export class Supercluster<
   }
 
   private prepareEngine(
-    points: ReadonlyArray<PointFeature<P, Coordinates>>
+    points: ReadonlyArray<PointFeature<P, Coordinates>>,
+    previous: Supercluster<P, C, Coordinates> | null = null,
+    featuresNeverChange = false
   ): ClusterEngine {
     validateSuperclusterOptions(this.options)
 
-    // Filtered first so `loadedFeatures` stays index-aligned with the packed
-    // buffer that `pointIndex` is reported against.
-    const { valid, invalidIndices } = partitionValidPoints(points)
-    warnSkippedPoints(invalidIndices, points.length)
-
-    this.loadedFeatures = valid
-    this.loadedPoints = points
     const clusterProperties = this.options.clusterProperties
-    const aggregationValues =
-      clusterProperties.length > 0
-        ? extractGeoJSONAggregationValues(valid, clusterProperties)
-        : undefined
+    const buffer =
+      previous == null
+        ? this.packAll(points)
+        : this.packChanges(points, previous, featuresNeverChange)
     const engine = createNativeClusterEngine()
 
     engine.setOptions({
@@ -500,11 +511,54 @@ export class Supercluster<
       nodeSize: this.options.nodeSize,
       reducers: clusterProperties.map((config) => config.reduce),
     })
-    engine.setPoints(
-      packPointFeatures(valid, { values: aggregationValues }).buffer
-    )
+    // Copies the points before it returns, so the buffer is free to change
+    // while this engine still builds.
+    engine.setPoints(buffer)
 
     return engine
+  }
+
+  private packAll(
+    points: ReadonlyArray<PointFeature<P, Coordinates>>
+  ): ArrayBuffer {
+    // Filtered first so `loadedFeatures` stays index-aligned with the packed
+    // buffer that `pointIndex` is reported against.
+    const { valid, invalidIndices } = partitionValidPoints(points)
+    warnSkippedPoints(invalidIndices, points.length)
+
+    this.loadedFeatures = valid
+    this.loadedPoints = points
+    const clusterProperties = this.options.clusterProperties
+    const values =
+      clusterProperties.length > 0
+        ? extractGeoJSONAggregationValues(valid, clusterProperties)
+        : undefined
+    return packPointFeatures(valid, { values }).buffer
+  }
+
+  /** {@linkcode packAll}, from the buffer `previous` was loaded from. */
+  private packChanges(
+    points: ReadonlyArray<PointFeature<P, Coordinates>>,
+    previous: Supercluster<P, C, Coordinates>,
+    featuresNeverChange: boolean
+  ): ArrayBuffer {
+    // Taken, not shared: this load writes into it, and may throw halfway.
+    const previousPacked = previous.packed
+    previous.packed = null
+    const { packed, valid, invalidIndices } = repackPoints(
+      previousPacked,
+      points,
+      this.options.clusterProperties,
+      // Newer than the features the buffer was written from after
+      // replaceLoadedFeatures(), but with the same coordinates and values.
+      featuresNeverChange ? previous.loadedFeatures : null
+    )
+    warnSkippedPoints(invalidIndices, points.length)
+
+    this.loadedFeatures = valid
+    this.loadedPoints = points
+    this.packed = packed
+    return packed.buffer
   }
 
   private throwIfDestroyed(): void {

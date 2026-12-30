@@ -6,7 +6,8 @@ import type { ClusterPropertyConfig } from '../engine/types'
  */
 const pathSegments = new Map<string, string[]>()
 
-function segmentsOf(path: string): string[] {
+/** The segments of a dot path, split once per path. */
+export function splitPropertyPath(path: string): string[] {
   let segments = pathSegments.get(path)
   if (segments === undefined) {
     segments = path.split('.')
@@ -26,7 +27,7 @@ function segmentsOf(path: string): string[] {
 export function getNumericProperty(props: unknown, path: string): number {
   let current = props
 
-  for (const part of segmentsOf(path)) {
+  for (const part of splitPropertyPath(path)) {
     if (current == null || typeof current !== 'object') {
       return 0
     }
@@ -47,7 +48,7 @@ export function clusterPropertyOutputKey(
   if (config.key != null && config.key.length > 0) {
     return config.key
   }
-  const segments = segmentsOf(config.source)
+  const segments = splitPropertyPath(config.source)
   return segments[segments.length - 1] ?? config.source
 }
 
