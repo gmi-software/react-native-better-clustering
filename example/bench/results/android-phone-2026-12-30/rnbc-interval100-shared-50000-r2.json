@@ -1,0 +1,213 @@
+{
+  "generatedAt": "2026-12-30T14:53:12.416Z",
+  "platform": "android",
+  "appId": "com.nitromapcluster.example.motion",
+  "flow": "flow.yaml",
+  "driver": "app",
+  "device": {
+    "kind": "Android device",
+    "model": "RMX3081",
+    "android": "13",
+    "abi": "arm64-v8a"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lib": "livesame",
+      "count": 50000,
+      "attempt": 1,
+      "memory": {
+        "baseline": {
+          "pssBytes": 352845824,
+          "nativeHeapBytes": 148329472,
+          "javaHeapBytes": 35160064
+        },
+        "zoomed": {
+          "pssBytes": 418887680,
+          "nativeHeapBytes": 178553856,
+          "javaHeapBytes": 39170048
+        }
+      },
+      "result": {
+        "count": 50000,
+        "variant": "livesame",
+        "steps": {
+          "zoomInWhole": {
+            "settledMs": 2184,
+            "moving": {
+              "blocked": 1408,
+              "max": 1295
+            },
+            "after": {
+              "blocked": 344,
+              "max": 394
+            },
+            "updatesMoving": 4,
+            "shown": 282,
+            "bubbles": 234,
+            "sizes": [
+              315,
+              272,
+              857,
+              362
+            ]
+          },
+          "zoomOutWhole": {
+            "settledMs": 1700,
+            "moving": {
+              "blocked": 964,
+              "max": 525
+            },
+            "after": {
+              "blocked": 425,
+              "max": 475
+            },
+            "updatesMoving": 5,
+            "shown": 324,
+            "bubbles": 324,
+            "sizes": [
+              276,
+              311,
+              561,
+              381,
+              323
+            ]
+          },
+          "zoomInPart": {
+            "settledMs": 1930,
+            "moving": {
+              "blocked": 1244,
+              "max": 1246
+            },
+            "after": {
+              "blocked": 656,
+              "max": 706
+            },
+            "updatesMoving": 3,
+            "shown": 482,
+            "bubbles": 410,
+            "sizes": [
+              272,
+              947,
+              610
+            ]
+          },
+          "zoomOutPart": {
+            "settledMs": 1264,
+            "moving": {
+              "blocked": 603,
+              "max": 426
+            },
+            "after": {
+              "blocked": 311,
+              "max": 361
+            },
+            "updatesMoving": 4,
+            "shown": 280,
+            "bubbles": 280,
+            "sizes": [
+              453,
+              554,
+              327,
+              370
+            ]
+          },
+          "panSlow": {
+            "settledMs": 1066,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 0,
+              "max": 0
+            },
+            "updatesMoving": 8,
+            "shown": 275,
+            "bubbles": 275,
+            "sizes": [
+              280,
+              281,
+              281,
+              279,
+              282,
+              276,
+              280,
+              277
+            ]
+          },
+          "panFast": {
+            "settledMs": 802,
+            "moving": {
+              "blocked": 178,
+              "max": 197
+            },
+            "after": {
+              "blocked": 0,
+              "max": 0
+            },
+            "updatesMoving": 5,
+            "shown": 285,
+            "bubbles": 285,
+            "sizes": [
+              277,
+              278,
+              288,
+              283,
+              285
+            ]
+          },
+          "zoomInCity": {
+            "settledMs": 1065,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 0,
+              "max": 0
+            },
+            "updatesMoving": 8,
+            "shown": 12,
+            "bubbles": 0,
+            "sizes": [
+              9,
+              9,
+              3,
+              1,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "zoomOutCity": {
+            "settledMs": 1070,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 0,
+              "max": 0
+            },
+            "updatesMoving": 8,
+            "shown": 62,
+            "bubbles": 10,
+            "sizes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              9,
+              9
+            ]
+          }
+        },
+        "log": []
+      }
+    }
+  ]
+}

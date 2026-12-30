@@ -104,6 +104,7 @@ Give each `Marker` a stable `key`, not the array index. `<Marker cluster={false}
 - **[Your own bubbles](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#custom-cluster-ui)** with `renderCluster`. It can [read the markers in the cluster](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#use-the-markers-in-a-cluster) with `getLeaves` (1.3.0+), or return `null` to hide them (1.3.0+).
 - **[Live data](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#live-updates).** The previous markers stay on the map while the new clusters are built.
 - **[Markers at one address](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#markers-at-the-same-location).** Up to 50 of them spread into a spiral.
+- **[Adapts to the phone](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#updates-while-the-map-moves)** (1.3.0+). Clusters change while you zoom. Where drawing them is too slow for the phone, they wait until the map stops.
 - **[Shorter zoom](https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview#clustering-props)** after a press, only until the cluster splits: `clusterPressZoom="split"` (1.3.0+).
 - **[Your own map screen](https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks).** `useClusterer` returns the points and clusters, and you render them.
 
@@ -122,14 +123,23 @@ Realme 8 Pro (Snapdragon 720G), Release builds, medians of 3 runs, 2 November 20
 
 The third row does not apply if you keep the same children, for example with `useMemo`.
 
+Zooming over a country with the same phone, markers and bubble, with the defaults of 1.3.0:
+
+| | map-clustering 4.0.0 | better-clustering, 1.3.0 defaults |
+| --- | ---: | ---: |
+| Map blocked, four zooms added up | 6.6 s | **3.1 s** |
+| Longest freeze | 3.0 s | **0.8 s** |
+
+Medians of 3 runs, 30 December 2026, a build after 1.2.0. With the default bubble of each library, the longest freezes are again 3.0 s and 0.8 s. The added-up times are too close to call: 6.7 s against 5.6 s, with runs that overlap. [Zoom results](./example/bench/results/android-phone-2026-12-30/README.md).
+
 **It is not faster everywhere:**
 
-- **Zooming.** react-native-map-clustering blocked the UI thread for less time: 1.8 s against 3.3 s with the same simple bubble, and 4.5 s with the default bubble of this library. It changes the clusters only when the map stops. `clusterUpdateIntervalMs={0}` does the same here.
+- **Zooming in 1.2.0.** Its map froze for longer than with react-native-map-clustering, which changes the clusters only when the map stops. There, `clusterUpdateIntervalMs={0}` does the same.
 - **Pressing a cluster.** Until the map stopped, both took about 0.5 s with the same bubble. With its default, animated bubble, this library needed 1.06 s.
 - **10,000 markers.** The difference is smaller: first markers after 0.78 s against 1.1 s (November).
 - **Drawing is the limit in both.** A zoom is not smooth when it replaces hundreds of markers. [These props help](https://gmi-software.github.io/react-native-better-clustering/docs/performance#slower-phones).
 
-Zoom and press: [28 December 2026](./example/bench/results/android-phone-2026-12-28/README.md), same phone, 50,000 markers, a patched build of `main` after 1.2.0, not a release.
+Press and zooming in 1.2.0: [28 December 2026](./example/bench/results/android-phone-2026-12-28/README.md), same phone, 50,000 markers, a patched build of `main` after 1.2.0, not a release.
 
 ## Migration
 

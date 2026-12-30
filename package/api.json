@@ -159,7 +159,7 @@
       "clusterPressZoom": "clusterPressZoom?: 'fit' | 'split'",
       "clusterRenderMargin": "clusterRenderMargin?: number",
       "clusterTextColor": "clusterTextColor?: string",
-      "clusterUpdateIntervalMs": "clusterUpdateIntervalMs?: number",
+      "clusterUpdateIntervalMs": "clusterUpdateIntervalMs?: number | 'auto'",
       "clusteringEnabled": "clusteringEnabled?: boolean",
       "edgePadding": "edgePadding?: EdgePadding",
       "extent": "extent?: number",

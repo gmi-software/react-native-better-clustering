@@ -16,7 +16,7 @@ ceiling. Where each step runs decides what a large dataset costs.
 | Turning `<Marker>` children into points, and comparing them with the previous points | JS thread | Each render with new children |
 | Packing the points into a buffer and copying them into the engine (`setPoints`) | JS thread; the copy is a synchronous native call | When markers are added, removed, moved or reordered |
 | Building the index | A background thread | After each copy; when a few markers moved and `minPoints` is 2 or less, only around them (see [live updates](./api/engine.md#live-updates)) |
-| Finding the clusters in the region (`getClusters`) | JS thread, a synchronous native call | Each region update; while the map moves, at most every `clusterUpdateIntervalMs`; after a cluster press, once the camera settles |
+| Finding the clusters in the region (`getClusters`) | JS thread, a synchronous native call | Each region update; while the map moves, as often as [`clusterUpdateIntervalMs`](./api/mapview.md#updates-while-the-map-moves) allows; after a cluster press, once the camera settles |
 | Reading a cluster's markers (`getLeaves`) | JS thread, a synchronous native call | On a cluster press with `onClusterPress`, for spiderfy, and each time `renderCluster` calls `getLeaves` (1.3.0+) |
 | Mounting and drawing markers and cluster bubbles | `react-native-maps`, on the UI thread | Whenever the visible markers and clusters change |
 | Fading and gliding the default bubbles | Reanimated, on the UI thread | On zoom |
@@ -39,15 +39,36 @@ ceiling. Where each step runs decides what a large dataset costs.
 ## Slower phones
 
 On a slower phone, a zoom over many markers can freeze the map. The time goes
-into mounting and drawing markers and bubbles, not into clustering. These props
-change how much of that work there is, and when it runs. All of them exist in
-1.2.0.
+into mounting and drawing markers and bubbles, not into clustering.
+
+From 1.3.0, the default `clusterUpdateIntervalMs="auto"` adapts to the phone: a
+new cluster level that it would draw too slowly waits until the map stops. See
+[Updates while the map moves](./api/mapview.md#updates-while-the-map-moves). On
+a Realme 8 Pro with Google Maps and 50,000 markers, on 30 December 2026, medians
+of 3 runs in milliseconds:
+
+| | `'auto'` | `100`, the 1.2.0 default | `0` | react-native-map-clustering 4.0.0 |
+|---|---|---|---|---|
+| Four zooms over a country: blocked | 5,590 | 14,464 | 4,404 | 6,719 |
+| Four zooms over a country: longest freeze | 820 | 1,837 | 803 | 3,049 |
+| The same zooms, one simple bubble for both libraries: blocked | 3,059 | 6,578 | Not measured | 6,570 |
+| Fast pan: longest freeze | 230 | 213 | 361 | 639 |
+| Updates during two zooms over a city | 17 | 16 | 0 | 0 |
+
+The phone still freezes for up to about 0.8 s once a large zoom has stopped.
+With each library's own bubble, the blocked times of `'auto'` and
+react-native-map-clustering overlap between runs. The
+[full results](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-30/README.md)
+have every range, and say what was not a release.
+
+When that is not enough, these props change how much of the work there is, and
+when it runs. All of them exist in 1.2.0.
 
 | Change | What it helps | What it costs |
 |--------|---------------|---------------|
 | `radius={Dimensions.get('window').width * 0.12}`: twice the default | Zooms, jumps and the first markers. **Start here** | Fewer and larger clusters. A press on a cluster zooms in less |
 | `clusterRenderMargin={50}`: half the default | Zooms and jumps, less than `radius` does | Clusters just outside the screen are not ready, so a fast pan can show an empty edge for a moment |
-| `clusterUpdateIntervalMs={0}`: no updates while the map moves | A zoom, while it runs | The old clusters stay until the map stops. The work can then come as one freeze at the end. After a pan, that freeze is longer: 227 ms instead of 77 |
+| `clusterUpdateIntervalMs={0}`: no updates while the map moves | A zoom, while it runs. In 1.3.0 `'auto'` does this by itself where it helps | The old clusters stay until the map stops. The work can then come as one freeze at the end. After a pan, that freeze is longer: 227 ms instead of 77 |
 | `animationEnabled={false}`: no fade and no glide | The wait after a cluster press | New bubbles appear at once. The longest freeze can get longer: 883 ms instead of 444 in jumps to whole zoom levels. Without Reanimated there is no animation, so this changes nothing |
 
 A longer `clusterUpdateIntervalMs`, such as 500, did not help in our test: one
@@ -58,7 +79,9 @@ change of the clusters is enough to freeze the map.
 The numbers are for a Realme 8 Pro (Snapdragon 720G, Android 13) with Google
 Maps and 50,000 markers, on 28 December 2026. Each one is the median of 3 runs,
 in milliseconds. "Blocked" adds up the time in which the map drew no new frame:
-for each gap between two frames, the part over 50 ms.
+for each gap between two frames, the part over 50 ms. "Defaults" are those of
+1.2.0, with an interval of 100. The moves are not those of the table above, so
+don't compare the two.
 
 | | Defaults | `radius` × 2 | Interval 0 | No animation |
 |---|---|---|---|---|

@@ -95,7 +95,7 @@ are supported, plus:
 | `selectedClusterId` | None | Highlight a cluster by its `cluster_id`. The id is only valid until the markers change: after that it can highlight another cluster, or none. See [Keep a cluster selected](./engine.md#keep-a-cluster-selected) |
 | `selectedClusterColor` | `#FF5722` | Color when cluster is selected |
 | `width` / `height` | window size | Seed map dimensions before `onLayout` |
-| `clusterUpdateIntervalMs` | `100` | Minimum interval (ms) between cluster recomputations while the map is moving; `0` recomputes only on settle. While the camera flies to a pressed cluster, clusters are recomputed only once it settles. On Google Maps, a gesture that takes over the flight resumes the updates above, so the first one can wait up to this interval (until the settle with `0`); Apple Maps reports no gestures, so there the flight lasts until the camera settles |
+| `clusterUpdateIntervalMs` | `'auto'` (`100` in 1.2.0) | When the clusters update while the map moves: `'auto'` (1.3.0+), a minimum interval in ms, or `0` for only when it stops. See [Updates while the map moves](#updates-while-the-map-moves). While the camera flies to a pressed cluster, clusters are recomputed only once it settles. On Google Maps, a gesture that takes over the flight resumes the updates above, so the first one can wait up to this interval (until the settle with `0`); Apple Maps reports no gestures, so there the flight lasts until the camera settles |
 | `clusterRenderMargin` | `100` | How far outside the map, in points, cluster bubbles still render. Clusters are found, and reported to `onMarkersChange`, for the region plus half its size on each side, as in react-native-map-clustering; only rendering stops at this margin, and markers are not affected. A smaller margin mounts fewer native annotations on each zoom step, which keeps the UI thread free for the bubble fade; a larger one leaves fewer bubbles to appear at the edges during a fast pan. `Infinity` renders every cluster found |
 | `superClusterRef` | None | Receives the loaded [`Supercluster`](./engine.md#supercluster) behind the clusters on screen, or `null`. It is replaced after each rebuild and the previous engine destroyed, so read `current` when you query instead of keeping it. Read it in handlers and effects, not while rendering: it is set after the render, so a render can still see the previous one. See [`superClusterRef`](../migration.md#superclusterref) |
 | `mapRef` | None | Callback ref to the inner `react-native-maps` instance |
@@ -222,6 +222,28 @@ build, which takes longer the more markers there are. To keep live updates cheap
 
 The example app's Live fleet scenario measures both, with up to 50,000 static
 markers and vehicles that move up to 10 times a second.
+
+## Updates while the map moves
+
+The clusters always update when the map stops. `clusterUpdateIntervalMs` says
+what happens before that:
+
+| Value | While the map moves |
+|-------|---------------------|
+| `'auto'` (1.3.0+, the default) | At most every 100 ms. A new cluster level waits until the map stops when this device would draw it too slowly |
+| A number of milliseconds | At most once in that time, however long drawing takes. `100` is the default of 1.2.0 |
+| `0` | Never. react-native-map-clustering works like this too |
+
+With `'auto'`, the map measures how long the device takes to draw new bubbles
+and markers with their own view. Plain pins do not count. A zoom that brings a
+new cluster level replaces most bubbles at once. When drawing them would hold a
+moving map for more than about 100 ms, the bubbles on the map stay until it
+stops. A pan at the same level never waits. So a fast device, or a view with
+few bubbles, updates all the time.
+
+The clusters on a map that stopped are the same with every value.
+`onMarkersChange` is not called for a level that waits. See
+[Slower phones](../performance.md#slower-phones) for what we measured.
 
 ## Turn clustering off and on
 

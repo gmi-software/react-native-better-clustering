@@ -31,7 +31,7 @@ a rebuild of the app (a development build with Expo, not Expo Go). See
 | | react-native-map-clustering 4.0 | This package |
 |---|---|---|
 | `onRegionChangeComplete` | `(region, details, markers)`; 3.x passed `(region, markers)` | `(region, details, markers)`, called once the clusters for the settled region are computed: for the first region, when the first index has loaded (1.3.0+). Development builds warn about a handler that declares two parameters ([from 3.x](#coming-from-react-native-map-clustering-3x)) |
-| `onMarkersChange` | Called each time the region settles | Called once the first index has loaded, then whenever the visible markers and clusters change, also while the map moves |
+| `onMarkersChange` | Called each time the region settles | Called once the first index has loaded, then whenever the visible markers and clusters change, also while the map moves (see [Updates while the map moves](./api/mapview.md#updates-while-the-map-moves)) |
 | `clusterColor` default | `#00B386` (green) | `#0F52FF` (blue). Pass `clusterColor="#00B386"` to keep the old color |
 | Default cluster bubble | Two circles in `clusterColor`, with the full count | A ring and a shadow, with counts from 1,000 abbreviated (`1.2k`; `1.3M` in 1.3.0+). The count grows with the system text size, up to a limit that keeps it inside the bubble (1.3.0+; no limit in 1.2.0). Pass `renderCluster` to draw your own; its `point_count_abbreviated` writes millions as `1.3m` |
 | `style` | Applied to the map | Applied to a `View` that wraps the map; the map fills that view. Sizing and positioning styles behave the same, but `padding` now insets the map |
