@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from 'bun:test'
 import { act, render } from '@testing-library/react'
-import React from 'react'
+import React, { Activity } from 'react'
 
 import {
   CENTER,
@@ -13,9 +13,11 @@ import {
 import {
   Marker,
   clusterLabels,
+  fakeClusterEngineBuilds,
   fakeClusterEngineStats,
   flush,
   harnessControls,
+  landHeldBuild,
   mapState,
   polylineCount,
   press,
@@ -722,5 +724,80 @@ describe('MapView reachable spiderfy (#22)', () => {
       expect(polylineCount(container)).toBe(0)
       expect(mapState.fitToCoordinates).toHaveLength(1)
     })
+  })
+})
+
+describe('MapView shown again after <Activity> hid it', () => {
+  /** Shows the map, hides it, and shows it with its new index still building. */
+  async function hideAndShow(
+    before: React.ReactElement,
+    after = before
+  ): Promise<HTMLElement> {
+    const tree = (mode: 'visible' | 'hidden', map: React.ReactElement) => (
+      <Activity mode={mode}>{map}</Activity>
+    )
+    const { container, rerender } = render(tree('visible', before))
+    await flush()
+    rerender(tree('hidden', before))
+    await flush()
+    fakeClusterEngineBuilds.hold = true
+    rerender(tree('visible', after))
+    await flush()
+    expect(fakeClusterEngineBuilds.held).toHaveLength(1)
+    return container
+  }
+
+  const custom: MapViewProps['renderCluster'] = ({ geometry, onPress }) => (
+    <Marker
+      coordinate={{
+        latitude: geometry.coordinates[1],
+        longitude: geometry.coordinates[0],
+      }}
+      onPress={onPress}
+    />
+  )
+
+  it.each<[string, Partial<MapViewProps>, fits: number]>([
+    ['a default bubble', {}, 1],
+    ['a renderCluster bubble', { renderCluster: custom }, 1],
+    ['a bubble that never spiderfies', { spiralEnabled: false }, 1],
+    ['preserveClusterPressBehavior', { preserveClusterPressBehavior: true }, 0],
+  ])(
+    'ignores a press until the new index has loaded: %s',
+    async (_, props, fits) => {
+      const onClusterPress = jest.fn()
+      const container = await hideAndShow(
+        <Map onClusterPress={onClusterPress} {...props} />
+      )
+
+      press(theCluster(container))
+      expect(onClusterPress).not.toHaveBeenCalled()
+      expect(mapState.fitToCoordinates).toHaveLength(0)
+
+      await landHeldBuild()
+      press(theCluster(container))
+      expect(onClusterPress).toHaveBeenCalledTimes(1)
+      expect(onClusterPress.mock.calls[0]![1]).toHaveLength(GROUP.length)
+      expect(mapState.fitToCoordinates).toHaveLength(fits)
+    }
+  )
+
+  it('renders when spiderfyMaxLeaves changed while it was hidden', async () => {
+    const map = (spiderfyMaxLeaves: number) => (
+      <Map
+        points={SAME_SPOT}
+        spiderfyMinZoom={0}
+        spiderfyMaxLeaves={spiderfyMaxLeaves}
+      />
+    )
+    const container = await hideAndShow(map(50), map(40))
+    // Without an index the leaves cannot be read, so it is a bubble for now.
+    expect(clusterLabels(container)).toEqual([String(SAME_SPOT.length)])
+
+    await landHeldBuild()
+    expect(polylineCount(container)).toBe(SAME_SPOT.length)
+    expect(renderedMarkerIds(container)).toEqual(
+      SAME_SPOT.map((point) => point.id).sort()
+    )
   })
 })

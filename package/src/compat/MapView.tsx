@@ -665,7 +665,8 @@ const CompatMapView = forwardRef(function CompatMapView(
       : null
 
   // Spiderfying is the only way to tell these markers apart: zooming never
-  // splits the cluster within the index's zoom range.
+  // splits the cluster within the index's zoom range. Without an index (see
+  // `handleClusterPress`) nothing can tell, so the cluster stays a bubble.
   const canSpiderfy = useCallback(
     (cluster: ClusterFeature) => {
       const { cluster_id: clusterId, point_count: pointCount } =
@@ -674,6 +675,7 @@ const CompatMapView = forwardRef(function CompatMapView(
       return (
         spiralEnabled &&
         pointCount <= spiderfyMaxLeaves &&
+        supercluster.isLoaded &&
         supercluster.getClusterExpansionZoom(clusterId) > maxZoom
       )
     },
@@ -715,6 +717,13 @@ const CompatMapView = forwardRef(function CompatMapView(
 
   const handleClusterPress = useCallback(
     (cluster: ClusterFeature) => {
+      // A map that was hidden (`<Activity>`) and shows again still draws its
+      // clusters, but their index is destroyed and the new one is building.
+      // Neither the bounds nor the markers can be read, so the press is lost.
+      if (!supercluster.isLoaded) {
+        return
+      }
+
       const clusterId = cluster.properties.cluster_id
       // Reading every leaf is what makes a press on a large cluster slow, so
       // only an `onClusterPress` the app passed pays for it.
