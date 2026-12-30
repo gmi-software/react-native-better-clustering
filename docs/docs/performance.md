@@ -30,7 +30,9 @@ ceiling. Where each step runs decides what a large dataset costs.
 - **Querying.** A query blocks the JS thread for as long as it takes, and
   returns only the features in the region.
 - **Rendering is the ceiling.** Each visible marker and cluster is a native map
-  annotation that `react-native-maps` mounts. With hundreds on screen, a zoom
+  annotation that `react-native-maps` mounts. On Android, equal default bubbles
+  share one image instead of each drawing its own views, except where a colour
+  is a platform colour (`PlatformColor`). With hundreds on screen, a zoom
   step that replaces them costs more than clustering. Keep the count down with
   a larger `radius` (see
   [Zooming stutters with many markers](./troubleshooting.md#zooming-stutters-with-many-markers)),
@@ -218,9 +220,9 @@ Today this library moves clustering compute to C++. Visible markers are still
 rendered through `react-native-maps` `<Marker>` components, which is the ceiling
 described above.
 
-- **Near term**, within `react-native-maps`: image-based cluster bubbles with
-  caching, stable marker pooling and smarter defaults. Still bounded by the cost
-  of each annotation.
+- **Near term**, within `react-native-maps`: stable marker pooling and smarter
+  defaults. Default bubbles on Android already share cached images. Still
+  bounded by the cost of each annotation.
 - **The goal**: a native render layer. The C++ engine feeds packed point data
   directly into native bubble rendering, drawn in a single native pass instead
   of one React `<Marker>` per cluster or point, behind the same `MapView` +
