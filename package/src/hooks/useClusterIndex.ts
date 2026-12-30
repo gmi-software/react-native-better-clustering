@@ -263,6 +263,11 @@ export function useClusterIndex<
   const latestKeyRef = useRef(buildKey)
   // Bumped when a build settles, so the effect below can start the next one.
   const [settledBuilds, setSettledBuilds] = useState(0)
+  /** The newest points, which a build that lands takes over from its own. */
+  const newestRef = useRef({ points, version })
+  useEffect(() => {
+    newestRef.current = { points, version }
+  }, [points, version])
 
   useEffect(() => {
     mountedRef.current = true
@@ -307,6 +312,12 @@ export function useClusterIndex<
           startedKeyRef.current = null
           next.destroy()
           return
+        }
+        // Properties may have changed during the build. Swap them in before the
+        // first query, which nothing repeats until the region changes.
+        const newest = newestRef.current
+        if (newest.version === version) {
+          next.replaceLoadedFeatures(newest.points)
         }
         // Lands even when newer inputs have arrived: it is still newer than
         // the active engine, which the `active` cleanup then destroys.
