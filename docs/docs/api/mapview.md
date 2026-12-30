@@ -238,8 +238,9 @@ With `'auto'`, the map measures how long the device takes to draw new bubbles
 and markers with their own view. Plain pins do not count. A zoom that brings a
 new cluster level replaces most bubbles at once. When drawing them would hold a
 moving map for more than about 100 ms, the bubbles on the map stay until it
-stops. A pan at the same level never waits. So a fast device, or a view with
-few bubbles, updates all the time.
+stops, or until it reports no movement for 0.3 seconds, for example when the
+fingers rest on it. A pan at the same level never waits. So a fast device, or a
+view with few bubbles, updates all the time.
 
 The clusters on a map that stopped are the same with every value.
 `onMarkersChange` is not called for a level that waits. See
