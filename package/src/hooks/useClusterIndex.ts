@@ -182,6 +182,11 @@ export function useClusterIndex<
   })
   const [buildError, setBuildError] = useState<Error | null>(null)
 
+  // An app may change its array and pass a copy: `list.push(p)`, then
+  // `setList([...list])`. Comparing that copy with the app's own earlier array,
+  // which now has the change too, would find nothing new. Keep one of our own.
+  const points = useMemo(() => data.slice(), [data])
+
   const clusterPropertiesKey = clusterProperties
     .map((config) => `${config.source}:${config.key ?? ''}:${config.reduce}`)
     .join('|')
@@ -193,7 +198,7 @@ export function useClusterIndex<
   // A new array alone never sets state: a component that creates `data` inline
   // would hand over another one when that renders it again, and so on.
   const [input, setInput] = useState<IndexInput<P, Coordinates>>(() => ({
-    indexed: data,
+    indexed: points,
     version: 0,
     clusterPropertiesKey,
   }))
@@ -206,18 +211,18 @@ export function useClusterIndex<
       hasSameIndexContentAs(
         sameContentCache,
         input,
-        data,
+        points,
         clusterProperties,
         isSameFeature
       ),
     // `clusterPropertiesKey` stands in for `clusterProperties`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, input, clusterPropertiesKey, isSameFeature, sameContentCache]
+    [points, input, clusterPropertiesKey, isSameFeature, sameContentCache]
   )
   let current = input
   if (!sameContent) {
     current = {
-      indexed: data,
+      indexed: points,
       version: input.version + 1,
       clusterPropertiesKey,
     }
@@ -292,9 +297,9 @@ export function useClusterIndex<
     })
 
     // From the active index: when few points moved, only the clustering
-    // around them is done again. From `data`, not `indexed`: the content is
+    // around them is done again. From `points`, not `indexed`: the content is
     // the same, and the first query then returns the newest points.
-    next.loadAsyncFrom(data, activeRef.current?.supercluster ?? null).then(
+    next.loadAsyncFrom(points, activeRef.current?.supercluster ?? null).then(
       () => {
         buildingRef.current = false
         // Unmounted or hidden: build again if this shows again.
@@ -352,15 +357,20 @@ export function useClusterIndex<
   // and from the next region query. Never re-query by setting state here: a
   // component that builds `data` inline would get a new array each render,
   // and so render forever.
+  // The one exception stops after one build: another number of valid points, as
+  // when a coordinate became `NaN` in a feature that both arrays share.
   useEffect(() => {
     if (
       active != null &&
       active.version === version &&
-      active.supercluster.isLoaded
+      active.supercluster.isLoaded &&
+      !active.supercluster.replaceLoadedFeatures(points)
     ) {
-      active.supercluster.replaceLoadedFeatures(data)
+      // Only the pass over the points that swaps them in can tell.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setInput({ indexed: points, version: version + 1, clusterPropertiesKey })
     }
-  }, [active, version, data])
+  }, [active, version, points, clusterPropertiesKey])
 
   const supercluster = active?.supercluster ?? null
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region

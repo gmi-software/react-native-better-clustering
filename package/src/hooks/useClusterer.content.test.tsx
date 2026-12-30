@@ -4,7 +4,15 @@
  * Runs the real `Supercluster` on the supercluster-backed fake engine, so the
  * engine count and leaf lookups reflect what the native module would do.
  */
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from 'bun:test'
 import { act, render, renderHook } from '@testing-library/react'
 import React, {
   Activity,
@@ -659,6 +667,141 @@ describe('useClusterer rebuilding after a property change', () => {
     expect(result.current[0]).toHaveLength(3)
     expect(result.current[0]).toContain(newest[2]!)
     expect(result.current[0]).toContain(newest[3]!)
+  })
+})
+
+describe('useClusterer with an array changed in place and copied', () => {
+  /** `useState` of a list, as an app would hold it. */
+  function createList(initial: PointFeature<Props>[]) {
+    let setList: (next: PointFeature<Props>[]) => void = () => {}
+    let current: ReturnType<typeof useClusterer<Props>> | null = null
+    function Screen() {
+      const [list, set] = useState(initial)
+      useEffect(() => {
+        setList = set
+      }, [])
+      current = useClusterer(list, MAP_DIMENSIONS, REGION)
+      return null
+    }
+    render(
+      <CatchRenderError>
+        <Screen />
+      </CatchRenderError>
+    )
+    return {
+      list: initial,
+      latest: () => current!,
+      set: async (next: PointFeature<Props>[]) => {
+        act(() => setList(next))
+        await flush()
+      },
+    }
+  }
+
+  /** The `id` of every point in view, clustered or not. */
+  function idsInView([clusters, supercluster]: ReturnType<
+    typeof useClusterer<Props>
+  >): string[] {
+    return clusters
+      .flatMap((feature) =>
+        isClusterFeature(feature)
+          ? supercluster.getLeaves(feature.properties.cluster_id, Infinity)
+          : [feature as PointFeature<Props>]
+      )
+      .map((feature) => feature.properties.id)
+      .sort()
+  }
+
+  const added = point('d', -122.43, 37.77)
+
+  it.each<[string, (list: PointFeature<Props>[]) => void, string[]]>([
+    ['push', (list) => list.push(added), ['a', 'b', 'c', 'd']],
+    ['pop', (list) => list.pop(), ['a', 'b']],
+    ['splice', (list) => list.splice(0, 1), ['b', 'c']],
+    ['a replaced item', (list) => (list[2] = added), ['a', 'b', 'd']],
+    ['reverse', (list) => list.reverse(), ['a', 'b', 'c']],
+  ])('shows the new points after %s', async (_, change, expected) => {
+    const { list, latest, set } = createList(points())
+    await flush()
+    expect(idsInView(latest())).toEqual(['a', 'b', 'c'])
+
+    change(list)
+    const copy = [...list]
+    await set(copy)
+
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(2)
+    expect(idsInView(latest())).toEqual(expected)
+
+    // Again, now that an equal copy was the last array compared.
+    await set([...copy])
+    expect(fakeClusterEngineStats.created).toBe(2)
+    copy.push(point('e', -122.41, 37.77))
+    await set([...copy])
+    expect(renderError).toBeNull()
+    expect(idsInView(latest())).toEqual([...expected, 'e'])
+  })
+
+  // The same object in both arrays, so comparing them cannot tell.
+  it.each([
+    ['to NaN', -122.4, NaN, ['a', 'b']],
+    ['from NaN', NaN, -122.4, ['a', 'b', 'c']],
+  ])(
+    'counts the points again after a coordinate changed %s in place',
+    async (_, before, after, expected) => {
+      const warn = spyOn(console, 'warn').mockImplementation(() => {})
+      const moving = point('c', before, 37.79)
+      const { list, latest, set } = createList([
+        ...points().slice(0, 2),
+        moving,
+      ])
+      await flush()
+      moving.geometry.coordinates[0] = after
+      await set([...list])
+
+      expect(renderError).toBeNull()
+      expect(fakeClusterEngineStats.created).toBe(2)
+      expect(idsInView(latest())).toEqual(expected)
+      warn.mockRestore()
+    }
+  )
+
+  it('settles in StrictMode with a new copy in every render', async () => {
+    const list = points()
+    let renders = 0
+    let current: ReturnType<typeof useClusterer<Props>> | null = null
+    function Screen() {
+      renders++
+      current = useClusterer([...list], MAP_DIMENSIONS, REGION)
+      return null
+    }
+    const tree = () => (
+      <StrictMode>
+        <CatchRenderError>
+          <Screen />
+        </CatchRenderError>
+      </StrictMode>
+    )
+    const { rerender } = render(tree())
+    await flush()
+    const { created } = fakeClusterEngineStats
+
+    list.push(added)
+    rerender(tree())
+    await flush()
+    expect(fakeClusterEngineStats.created).toBe(created + 1)
+    list[0]!.geometry.coordinates[0] = NaN
+    const warn = spyOn(console, 'warn').mockImplementation(() => {})
+    rerender(tree())
+    await flush()
+    warn.mockRestore()
+
+    expect(renderError).toBeNull()
+    expect(fakeClusterEngineStats.created).toBe(created + 2)
+    expect(idsInView(current!)).toEqual(['b', 'c', 'd'])
+    const settled = renders
+    await flush()
+    expect(renders).toBe(settled)
   })
 })
 

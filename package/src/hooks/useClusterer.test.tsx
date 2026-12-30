@@ -210,7 +210,7 @@ describe('useClusterer live updates', () => {
     expect(result.current.supercluster).not.toBe(first)
     expect(result.current.isCurrent).toBe(false)
     expect(loadAsync).toHaveBeenCalledTimes(3)
-    expect(loadAsync.mock.calls[2]![0]).toBe(feed[3]!)
+    expect(loadAsync.mock.calls[2]![0]).toEqual(feed[3]!)
 
     await settleBuild()
 

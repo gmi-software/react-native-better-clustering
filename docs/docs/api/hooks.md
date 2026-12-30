@@ -101,14 +101,16 @@ const [clusters] = useClusterer(geoJsonPoints, dimensions, region, {
 Build the GeoJSON features with `coordsToGeoJSONFeature` inside `useMemo`.
 In 1.2.0, an array that you build inline, in every render, stops the app with
 React's "Too many re-renders" error. Inline arrays work in 1.3.0+, but each
-render still compares every point against the previous array. Two more rules, for
-every version:
+render still compares every point against the previous array. Three more rules:
 
-- **Never change an array, or a feature in it, after you passed it to the
-  hook.** The hook compares new data with the array it already has. If you push
-  a point to that array, or edit a coordinate in it, the hook compares the
-  change with itself. It can then miss the change or throw. Make a new array,
-  with new objects for the points that change.
+- **Never change a feature after you passed it to the hook.** The hook compares
+  new data with the features it already has. If you edit a coordinate in one of
+  them, the hook compares the change with itself and can miss it. Make a new
+  object for each point that changes.
+- **Pass a new array when points are added, removed or replaced.** In 1.3.0+ you
+  can also change your own array and pass a copy of it, as in `list.push(point)`
+  and then `setList([...list])`. In 1.2.0 the hook can miss that change or throw,
+  so build the new array from the old one instead: `setList([...list, point])`.
 - **Don't compute positions from the clock while rendering.** If a coordinate
   depends on `Date.now()`, every render has new points. The index then builds
   again and again without an end, or React stops with "Too many re-renders".
