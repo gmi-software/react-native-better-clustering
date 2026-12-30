@@ -41,7 +41,10 @@ interface HoldOptions {
   enabled: boolean
   /** The features on the map, the same array while they stay the same. */
   drawn: GeoJSONFeature[]
-  /** What `renderCluster` drew for each cluster, `null` when nothing. */
+  /**
+   * What `renderCluster` drew for each cluster, `null` when nothing. Set in a
+   * layout effect, so it is up to date in the effect below.
+   */
   drawnClustersRef: RefObject<ReadonlyMap<ClusterFeature, unknown>>
   /** The cluster zoom of `drawn`. */
   zoom: number
@@ -78,6 +81,8 @@ export function useHoldWhileMoving({
     drawn: new Set(),
     zoom,
   })
+  const frameRef = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), [enabled])
 
   // From the commit to the second frame after it: the first is drawn once the
   // UI thread has added the views, and the next one when it is free again.
@@ -89,24 +94,24 @@ export function useHoldWhileMoving({
     committedRef.current = { drawn: new Set(drawn), zoom }
     // A new index returns new objects for bubbles that look the same and are
     // not drawn again, so only a new level and the first draw tell the cost.
+    // An update at the same level leaves a measurement that still runs alone.
     if (previous.drawn.size > 0 && previous.zoom === zoom) {
       return
     }
+    const drawnClusters = drawnClustersRef.current
+    const views = drawn.filter(
+      (feature) =>
+        !previous.drawn.has(feature) &&
+        hasOwnView(feature) &&
+        drawnClusters.get(feature as ClusterFeature) !== null
+    ).length
     const start = performance.now()
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        const elapsedMs = performance.now() - start
-        const drawnClusters = drawnClustersRef.current
-        const views = drawn.filter(
-          (feature) =>
-            !previous.drawn.has(feature) &&
-            hasOwnView(feature) &&
-            drawnClusters.get(feature as ClusterFeature) !== null
-        ).length
-        addDrawCostSample(samplesRef.current, views, elapsedMs)
+    cancelAnimationFrame(frameRef.current)
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = requestAnimationFrame(() => {
+        addDrawCostSample(samplesRef.current, views, performance.now() - start)
       })
     })
-    return () => cancelAnimationFrame(frame)
   }, [enabled, drawn, drawnClustersRef, zoom])
 
   return useCallback(

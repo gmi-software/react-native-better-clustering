@@ -179,6 +179,22 @@ describe("MapView clusterUpdateIntervalMs 'auto'", () => {
     expect(clusterLabels(container)).toEqual(PAIRS)
   })
 
+  it('keeps a measurement that an update at the same level interrupts', async () => {
+    // Half of the pairs are too far east to be on the map.
+    const { container } = render(
+      <Map initialRegion={{ ...HOME, longitude: HOME.longitude - 0.0253 }} />
+    )
+    await flush()
+    expect(clusterLabels(container)).toHaveLength(24)
+    await move(HOME)
+    expect(clusterLabels(container)).toEqual(PAIRS)
+    await drawFor(5000)
+
+    await wait(100)
+    await move(OUT)
+    expect(clusterLabels(container)).toEqual(PAIRS)
+  })
+
   it('counts more views than fit on one screen', async () => {
     // A radius of 0 clusters nothing, so a level can bring thousands of views.
     const points = Array.from({ length: 1200 }, (_, i) => ({

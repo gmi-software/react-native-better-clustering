@@ -2,6 +2,7 @@ import React, {
   forwardRef,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1287,7 +1288,7 @@ const CompatMapView = forwardRef(function CompatMapView(
     undrawnCluster,
   } = markers
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     drawnClustersRef.current = drawnClusters
   }, [drawnClusters])
 
