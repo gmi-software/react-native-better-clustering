@@ -194,32 +194,32 @@ export class Supercluster<
    *
    * @internal `useClusterer` calls this when only properties the engine never
    * sees changed, so leaves carry the latest properties. The caller guarantees
-   * the coordinates match; only the length is checked here. Points with
+   * the coordinates match; only the number of points is checked here. Points with
    * non-finite coordinates are skipped, as on load, so the swapped features
    * stay index-aligned with the native index. The array the features already
    * come from is skipped without a pass over it: `useClusterer` hands every
    * build that lands the array it was built from.
+   * @returns `false`, and swaps nothing, when `points` has a different number
+   *   of indexable points than were loaded: it needs an index of its own.
    * @throws When the instance was destroyed or has not been loaded.
-   * @throws When `points` has a different number of indexable points than were loaded.
    */
   replaceLoadedFeatures(
     points: ReadonlyArray<PointFeature<P, Coordinates>>
-  ): void {
+  ): boolean {
     this.throwIfNotInitialized()
 
     if (points === this.loadedPoints) {
-      return
+      return true
     }
 
     const { valid } = partitionValidPoints(points)
     if (valid.length !== this.loadedFeatures.length) {
-      throw new Error(
-        'react-native-better-clustering: replaceLoadedFeatures() needs as many points as were loaded.'
-      )
+      return false
     }
 
     this.loadedFeatures = valid
     this.loadedPoints = points
+    return true
   }
 
   /**
