@@ -192,8 +192,10 @@ describe('MapView onRegionChangeComplete', () => {
     })
     await flush()
 
-    expect(calls.map((call) => call.region)).toEqual([HOME, CLOSE])
-    expect(calls.at(-1)?.count).toBe(CLOSE_COUNT)
+    expect(calls).toEqual([
+      { region: HOME, count: HOME_COUNT },
+      { region: CLOSE, count: CLOSE_COUNT },
+    ])
   })
 
   /**
@@ -279,6 +281,25 @@ describe('MapView onRegionChangeComplete', () => {
     // react-native-maps reports the initial region once the map has loaded.
     await settleRegion(HOME)
     expect(calls).toEqual([])
+
+    await landHeldBuild()
+    await flush()
+    expect(calls).toEqual([{ region: HOME, count: HOME_COUNT }])
+  })
+
+  it('passes the clusters of its own region when the map has moved on by then', async () => {
+    fakeClusterEngineBuilds.hold = true
+    render(
+      <Map
+        onRegionChangeComplete={onRegionChangeComplete}
+        clusterUpdateIntervalMs={1}
+      />
+    )
+    await settleRegion(HOME)
+    act(() => {
+      mapState.props?.onRegionChange?.(CLOSE, { isGesture: true })
+    })
+    await flush()
 
     await landHeldBuild()
     await flush()

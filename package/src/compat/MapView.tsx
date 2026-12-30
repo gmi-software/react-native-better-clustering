@@ -394,6 +394,8 @@ export interface ClusteredMapViewProps extends Omit<
 interface Settle {
   region: Region
   details: Details
+  /** What `currentRegion` was set to for it. */
+  mapRegion: MapRegion
 }
 
 const NO_SETTLES: Settle[] = []
@@ -887,26 +889,31 @@ const CompatMapView = forwardRef(function CompatMapView(
       isMapMovingRef.current = false
       setIsMapMoving(false)
       isFlyingToClusterRef.current = false
-      flushThrottledRegionSync(region, syncCurrentRegion, regionThrottleState)
+      const mapRegion = toMapRegion(region)
+      flushThrottledRegionSync(
+        region,
+        () => setCurrentRegion(mapRegion),
+        regionThrottleState
+      )
 
       // Defer notifying the consumer until `clusters` is recomputed for the
       // settled region, so we reuse that single computation instead of querying
       // the engine a second time here (the old inline `deriveVisibleMapFeatures`
       // ran a full clustering query on the JS thread at gesture end, even when
       // no `onRegionChangeComplete` callback was provided).
-      const settle = { region, details }
+      const settle = { region, details, mapRegion }
       setSettles((previous) => [
         ...previous.filter((earlier) => !reportedSettles.has(earlier)),
         settle,
       ])
     },
-    [regionThrottleState, syncCurrentRegion, reportedSettles]
+    [regionThrottleState, reportedSettles]
   )
 
   // Forwards the already-computed `clusters`. A settle from before the first
-  // index waits for it, unless that index failed to build. One that React
-  // renders together with a later settle is reported first, with the same
-  // clusters.
+  // index waits for it, unless that index failed to build. The map may have
+  // moved on by then, or React rendered a later settle together with it: only
+  // then is the engine asked again, for the region of this settle.
   useEffect(() => {
     if (!supercluster.isLoaded && !hasBuildFailed) {
       return
@@ -917,11 +924,24 @@ const CompatMapView = forwardRef(function CompatMapView(
         onRegionChangeCompleteRef.current(
           settle.region,
           settle.details,
-          clusters
+          settle.mapRegion === currentRegion || !supercluster.isLoaded
+            ? clusters
+            : supercluster.getClustersFromRegionUpToMaxZoom(
+                settle.mapRegion,
+                mapDimensions
+              )
         )
       }
     }
-  }, [settles, reportedSettles, clusters, supercluster, hasBuildFailed])
+  }, [
+    settles,
+    reportedSettles,
+    clusters,
+    currentRegion,
+    mapDimensions,
+    supercluster,
+    hasBuildFailed,
+  ])
 
   // Leaves of the clusters that spiderfy. `clusters` keeps its identity across
   // pans and equal re-renders, so those never query the engine again; stale
