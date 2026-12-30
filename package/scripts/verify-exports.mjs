@@ -4,8 +4,8 @@
 // target must exist. Resolution only — the root export imports react-native
 // and react-native-maps, which cannot run under Node — except for
 // the subpaths with no React Native dependency, which are actually imported.
-// The README's Usage example is type-checked against the published types of
-// each entry that exports MapView, as an Expo app's tsconfig would check it.
+// The README's Quick start example is type-checked against the published types
+// of each entry that exports MapView, as an Expo app's tsconfig would check it.
 //
 // Expects lib/ to be built already (`bun run build`).
 import { execFileSync } from 'node:child_process'
@@ -40,18 +40,35 @@ const TYPE_DEPENDENCIES = [
   '@types/react',
 ]
 
-// The first tsx block of the README's Usage section, with the `points` it maps
-// and a `cluster` marker of its own, should the README drop its one.
-function readmeUsageExample() {
-  const readme = fs.readFileSync(path.join(packageRoot, '../README.md'), 'utf8')
-  const example = /^## Usage\n[\s\S]*?^```tsx\n([\s\S]*?)^```/m.exec(readme)
-  if (example == null) {
-    console.error('README.md has no tsx example under "## Usage".')
+// The first tsx block of the README's Quick start section, which must be
+// complete as it stands, plus a `cluster` marker to check that prop's type.
+function readmeQuickStart() {
+  const readme = fs
+    .readFileSync(path.join(packageRoot, '../README.md'), 'utf8')
+    .replaceAll('\r\n', '\n')
+  let hasSection = false
+  let inSection = false
+  let example = null
+  // Headings and whole code blocks, so a `## ` line inside a block is no heading.
+  for (const [, heading, language, code] of readme.matchAll(
+    /^## (.+)$|^```(.*)\n([\s\S]*?)^```$/gm
+  )) {
+    if (heading != null) {
+      inSection = heading === 'Quick start'
+      hasSection ||= inSection
+    } else if (inSection && language === 'tsx') {
+      example ??= code
+    }
+  }
+  if (!hasSection) {
+    console.error('README.md has no "## Quick start" heading.')
     process.exit(1)
   }
-  return `${example[1]}
-declare const points: Array<{ id: string; latitude: number; longitude: number }>
-
+  if (example == null) {
+    console.error('README.md has no tsx example under "## Quick start".')
+    process.exit(1)
+  }
+  return `${example}
 export const optedOut = <Marker cluster={false} coordinate={{ latitude: 0, longitude: 0 }} />
 
 // @ts-expect-error \`cluster\` takes a boolean, so the prop is not untyped.
@@ -77,6 +94,7 @@ if (!fs.existsSync(path.join(packageRoot, 'lib/module/index.js'))) {
   process.exit(1)
 }
 
+const example = readmeQuickStart()
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-exports-'))
 try {
   const tarball = execFileSync(
@@ -217,7 +235,6 @@ console.log(JSON.stringify(out))
     target: 'ESNext',
     types: [],
   }
-  const example = readmeUsageExample()
   for (const subpath of TYPED) {
     const entry = subpath === '.' ? 'root' : subpath.slice(2)
     fs.writeFileSync(
@@ -236,7 +253,7 @@ console.log(JSON.stringify(out))
       })
     } catch (error) {
       problems.push(
-        `${subpath}: the README's Usage example does not type-check:\n${error.stdout}`
+        `${subpath}: the README's Quick start does not type-check:\n${error.stdout}`
       )
     }
   }
@@ -248,11 +265,13 @@ console.log(JSON.stringify(out))
     for (const problem of problems) {
       console.error(`  - ${problem}`)
     }
-    process.exit(1)
+    // Not process.exit(), which would skip the cleanup in `finally`.
+    process.exitCode = 1
+  } else {
+    console.log(
+      `exports OK: ${subpaths.length} subpaths resolve under require and import; ${Object.keys(IMPORTABLE).length} imported under Node; ${TYPED.length} type-check the README's Quick start`
+    )
   }
-  console.log(
-    `exports OK: ${subpaths.length} subpaths resolve under require and import; ${Object.keys(IMPORTABLE).length} imported under Node; ${TYPED.length} type-check the README's Usage example`
-  )
 } finally {
   fs.rmSync(workDir, { recursive: true, force: true })
 }
