@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Hooks | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Hooks | React Native Better Clustering"><meta data-rh="true" name="description" content="Use these when you render your own react-native-maps MapView and only need"><meta data-rh="true" property="og:description" content="Use these when you render your own react-native-maps MapView and only need"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"API Reference","item":"https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview"},{"@type":"ListItem","position":2,"name":"Hooks","item":"https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.5d98aaef.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.9fbd751d.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.e55dd912.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.cdf438bb.js" defer="defer"></script>
 </head>
 <body>
@@ -74,14 +74,16 @@ has arrived, or after unmount, is never reported.</p>
 <p>Build the GeoJSON features with <code>coordsToGeoJSONFeature</code> inside <code>useMemo</code>.
 In 1.2.0, an array that you build inline, in every render, stops the app with
 React&#x27;s &quot;Too many re-renders&quot; error. Inline arrays work in 1.3.0+, but each
-render still compares every point against the previous array. Two more rules, for
-every version:</p>
+render still compares every point against the previous array. Three more rules:</p>
 <ul>
-<li class=""><strong>Never change an array, or a feature in it, after you passed it to the
-hook.</strong> The hook compares new data with the array it already has. If you push
-a point to that array, or edit a coordinate in it, the hook compares the
-change with itself. It can then miss the change or throw. Make a new array,
-with new objects for the points that change.</li>
+<li class=""><strong>Never change a feature after you passed it to the hook.</strong> The hook compares
+new data with the features it already has. If you edit a coordinate in one of
+them, the hook compares the change with itself and can miss it. Make a new
+object for each point that changes.</li>
+<li class=""><strong>Pass a new array when points are added, removed or replaced.</strong> In 1.3.0+ you
+can also change your own array and pass a copy of it, as in <code>list.push(point)</code>
+and then <code>setList([...list])</code>. In 1.2.0 the hook can miss that change or throw,
+so build the new array from the old one instead: <code>setList([...list, point])</code>.</li>
 <li class=""><strong>Don&#x27;t compute positions from the clock while rendering.</strong> If a coordinate
 depends on <code>Date.now()</code>, every render has new points. The index then builds
 again and again without an end, or React stops with &quot;Too many re-renders&quot;.
