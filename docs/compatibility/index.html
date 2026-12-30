@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Compatibility | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Compatibility | React Native Better Clustering"><meta data-rh="true" name="description" content="| Requirement | Supported |"><meta data-rh="true" property="og:description" content="| Requirement | Supported |"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Compatibility","item":"https://gmi-software.github.io/react-native-better-clustering/docs/compatibility"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.5d98aaef.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.f9950e07.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.be27398f.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.cdf438bb.js" defer="defer"></script>
 </head>
 <body>
@@ -82,8 +82,9 @@ this library. Static linkage works.</li>
 <li class=""><strong>A map across the 180° meridian on Android.</strong> <code>react-native-maps</code> reports a
 negative <code>longitudeDelta</code> there. If you pass that region back, in the <code>region</code>
 prop or to <code>animateToRegion</code>, the map can jump to longitude 0°. To avoid it,
-add 360 to a negative <code>longitudeDelta</code> first. We found this in the code of
-<code>react-native-maps</code> 1.27.2 and 1.29.11, and did not confirm it on a device.</li>
+add 360 to a negative <code>longitudeDelta</code> first. We saw this on an emulator with
+<code>react-native-maps</code> 1.29.11, and 1.27.2 has the same code
+(<a href="https://github.com/react-native-maps/react-native-maps/issues/6095" target="_blank" rel="noopener noreferrer" class="">#6095</a>).</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_QDus" id="migrate-from-react-native-map-clustering">Migrate from react-native-map-clustering<a href="#migrate-from-react-native-map-clustering" class="hash-link" aria-label="Direct link to Migrate from react-native-map-clustering" title="Direct link to Migrate from react-native-map-clustering" translate="no">​</a></h2>
 <p>Change one import; the props and <code>&lt;Marker&gt;</code> children carry over. See
