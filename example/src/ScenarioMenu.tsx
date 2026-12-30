@@ -41,6 +41,8 @@ export function ScenarioMenu({ onOpen }: { onOpen: (id: string) => void }) {
           </View>
         </Pressable>
 
+        {/* A short list that never changes: nothing to virtualize. */}
+        {/* react-doctor-disable-next-line react-doctor/rn-no-scrollview-mapped-list */}
         {SECTIONS.map((section) => (
           <Fragment key={section.id}>
             <Text

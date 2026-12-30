@@ -630,6 +630,8 @@ const Sheet = memo(function Sheet({
         showsHorizontalScrollIndicator={false}
         style={styles.filterRow}
       >
+        {/* A few chips, always the same ones: nothing to virtualize. */}
+        {/* react-doctor-disable-next-line react-doctor/rn-no-scrollview-mapped-list */}
         {CATEGORIES.map((option, index) => (
           <Chip
             key={option.id}
