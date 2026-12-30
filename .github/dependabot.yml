@@ -88,6 +88,7 @@ updates:
           - 'version-update:semver-major'
       # The JS fake engine stands in for react-native-map-clustering, which
       # depends on supercluster ^8. Version 9 changes coordinate precision.
+      # The /jest mock ships this code, so every bump changes the package.
       - dependency-name: supercluster
         update-types: ['version-update:semver-major']
       # A new major of an Expo package belongs to the next Expo SDK. Moving to

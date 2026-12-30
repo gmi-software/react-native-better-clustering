@@ -1,5 +1,6 @@
 {
   "include": ["src", "test"],
+  "exclude": ["test/jest-app"],
   "compilerOptions": {
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,

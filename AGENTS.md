@@ -8,7 +8,7 @@ This guide helps automated agents submit high-quality PRs for this repo.
 - `example/` is an Expo app used for manual verification and by the end-to-end tests (`example/e2e/`).
 - `docs/` is the technical documentation (Docusaurus, English). User-facing docs live under `docs/docs/` (API, setup, guides, troubleshooting, etc.). Run `bun run docs:start` or `bun run docs:build` from root.
 - Root `package.json` defines the Bun workspace, pins Bun (`packageManager`), and holds the repo-wide lint/format/commitlint tooling (`eslint.config.mjs`, `.prettierrc`, `commitlint.config.js`, `.husky/`).
-- `package/cpp/` is the shared C++ engine (compiled by the podspec and `android/CMakeLists.txt` from explicit source lists); `package/bench/` is the core benchmark (`bun run bench`) and its CI gate, plus the JS-path benchmark (`bun run bench:js`, `package/bench/js/`); `package/scripts/` holds the npm package checks; `package/test/setup.ts` is the `bun test` preload.
+- `package/cpp/` is the shared C++ engine (compiled by the podspec and `android/CMakeLists.txt` from explicit source lists); `package/bench/` is the core benchmark (`bun run bench`) and its CI gate, plus the JS-path benchmark (`bun run bench:js`, `package/bench/js/`); `package/scripts/` holds the npm package checks; `package/test/setup.ts` is the `bun test` preload; `package/test/jest-app/` is the app `bun run verify:jest` tests the `/jest` mock in.
 - `.github/` holds CI (`ci.yml`, `pr-title.yml`, path-filtered `native.yml` → reusable `native-build.yml`, path-filtered `bench.yml`, `bench-js.yml` and `bench-baseline.yml`, `release.yml`, `docs.yml`, `react-doctor.yml`), issue/PR templates, CODEOWNERS and Dependabot. `config/` holds shared tool config (clang-format); `scripts/` holds repo scripts.
 
 ## Local setup
@@ -27,7 +27,7 @@ A single `bun install` at the root installs every workspace (`package`, `example
 - Test (all): `cd package && bun run test`
 - Test (single file): `cd package && bun test src/utils/distance.test.ts` (`bun test`; mock modules with `mock.module()` before a dynamic `import()` — see CONTRIBUTING.md)
 - Build: `cd package && bun run build` (react-native-builder-bob → `lib/module` ESM + `lib/typescript` declarations)
-- Verify the npm package: `cd package && bun run verify:pack && bun run verify:exports` (both run in CI)
+- Verify the npm package: `cd package && bun run verify:pack && bun run verify:exports && bun run verify:jest` (all run in CI)
 - Verify the public API: `cd package && bun run build && bun run verify:api` (runs in CI). After an intended change, run `bun run verify:api --update` and commit `package/api.json`
 - Benchmark the C++ core: `cd package && bun run bench` (see `package/bench/README.md`; instruction counts need Linux and valgrind). The JS paths: `cd package && bun run bench:js`
 - Run example: `cd example && bunx expo prebuild && bunx expo run:ios` or `bunx expo run:android`

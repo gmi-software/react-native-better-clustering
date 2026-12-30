@@ -114,6 +114,12 @@ jobs:
         working-directory: package
         run: bun run verify:exports
 
+      # Installs an app outside the workspace with the packed library, and runs
+      # the Jest setup and test of docs/docs/testing.md in it.
+      - name: Verify the Jest mock
+        working-directory: package
+        run: bun run verify:jest
+
   cpp:
     runs-on: ubuntu-latest
     timeout-minutes: 10

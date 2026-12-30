@@ -146,13 +146,14 @@ react-native-better-clustering/
 │   │   ├── clusterer/    # Legacy render helper, `/clusterer` subpath
 │   │   ├── engine/       # Supercluster engine bindings
 │   │   ├── hooks/        # React hooks (useClusterer), advanced subpath
+│   │   ├── jest/         # Mock of the native engine for tests, `/jest` subpath
 │   │   ├── specs/        # Nitro Module specifications (*.nitro.ts)
 │   │   └── utils/        # Shared utilities
 │   ├── cpp/              # Shared C++ clustering core (ClusterEngine)
 │   ├── android/          # Android native module (C++ via CMake)
 │   ├── bench/            # Core benchmark and its CI gate (not published)
-│   ├── scripts/          # npm package checks (verify-pack, verify-exports, verify-api)
-│   ├── test/             # bun test preload (happy-dom)
+│   ├── scripts/          # npm package checks (verify-pack, verify-exports, verify-api, verify-jest)
+│   ├── test/             # bun test preload (happy-dom), and the app verify-jest runs Jest in
 │   └── nitrogen/         # Nitrogen-generated bindings (generated, not committed)
 ├── example/              # Expo example app (CNG: ios/ and android/ are generated)
 ├── docs/                 # Docusaurus documentation site
@@ -179,9 +180,10 @@ From `package/`:
 | `bun run specs` | Regenerate the Nitro bindings into `nitrogen/` |
 | `bun run typecheck` | TypeScript over `src` and the tests |
 | `bun run test` | `bun test --isolate` |
-| `bun run build` | react-native-builder-bob → `lib/module` (ESM) + `lib/typescript` |
+| `bun run build` | react-native-builder-bob → `lib/module` (ESM) + `lib/typescript`, then Bun → `lib/commonjs/jest` (the `/jest` mock) |
 | `bun run verify:pack` | Check what `npm pack` would publish |
 | `bun run verify:exports` | Check every `exports` subpath resolves from the packed tarball |
+| `bun run verify:jest` | Run Jest with the packed library in an app outside the workspace, set up as `docs/docs/testing.md` says |
 | `bun run verify:api` | Compare the built public types with `package/api.json` (see [Changing the public API](#changing-the-public-api)) |
 | `bun run bench` | Benchmark the C++ core → `bench/results/latest.json` ([`package/bench/README.md`](package/bench/README.md)) |
 
@@ -232,6 +234,7 @@ The pod scheme only exists after Xcode has loaded the workspace once (`xcodebuil
 - Unit tests run with [`bun test`](https://bun.sh/docs/cli/test): `cd package && bun run test` (each file in isolation), or a single file with `cd package && bun test src/utils/distance.test.ts`.
 - Tests import from `bun:test`. A DOM is provided by happy-dom (`package/test/setup.ts`, preloaded via `package/bunfig.toml`) for hooks and components rendered with `@testing-library/react`.
 - Mock external modules with `mock.module()` **before** importing the module under test, then import it with `await import()`: static imports are evaluated first. Module mocks are process-wide, so mock native/external boundaries (e.g. `react-native-nitro-modules`), not the library's own modules.
+- `src/jest` is the engine mock that apps get. The tests here run on it too, through `src/__tests__/fakes/fakeClusterEngine.ts`. When the C++ engine answers a call differently, change the mock as well. Never import `src/jest` from the library's own code: it would put supercluster into apps.
 - Test files are typechecked with the rest of the package (`bun run typecheck`).
 - The C++ clustering core has a standalone test. CI runs it under ASan and UBSan, so a memory error or undefined behaviour (such as casting `NaN` to an integer) fails it:
   ```bash

@@ -158,6 +158,7 @@ The [migration guide](https://gmi-software.github.io/react-native-better-cluster
 | [Hooks](https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks), [`Clusterer`](https://gmi-software.github.io/react-native-better-clustering/docs/api/clusterer), [engine](https://gmi-software.github.io/react-native-better-clustering/docs/api/engine), [types](https://gmi-software.github.io/react-native-better-clustering/docs/api/types) | Clustering for your own map screen |
 | [Performance](https://gmi-software.github.io/react-native-better-clustering/docs/performance) | What runs on which thread, benchmarks |
 | [Compatibility](https://gmi-software.github.io/react-native-better-clustering/docs/compatibility) | Versions, supercluster parity |
+| [Testing with Jest](https://gmi-software.github.io/react-native-better-clustering/docs/testing) | A mock of the native engine for your tests |
 | [Troubleshooting](https://gmi-software.github.io/react-native-better-clustering/docs/troubleshooting) | Blank maps, build errors, flicker |
 
 ## Compatibility and limitations
@@ -167,7 +168,7 @@ The [migration guide](https://gmi-software.github.io/react-native-better-cluster
 - **Bugs in `react-native-maps` on Android.** React Native 0.89 [does not build](https://github.com/react-native-maps/react-native-maps/issues/6081). With Expo SDK 58, Release builds [crash on launch](https://github.com/react-native-maps/react-native-maps/issues/6044): use the [workaround](https://gmi-software.github.io/react-native-better-clustering/docs/setup/installation#expo-58-android-release).
 - **Screen readers** do not say how many markers a cluster has ([#6046](https://github.com/react-native-maps/react-native-maps/issues/6046)).
 - **The 180° meridian.** Markers on its two sides never join one cluster. In 1.2.0 on Android, all clustered markers disappear while the map crosses it. The fix needs 1.3.0+.
-- **Jest:** there is no mock yet ([#30](https://github.com/gmi-software/react-native-better-clustering/issues/30)).
+- **Jest:** tests that render `MapView` need the [mock from `/jest`](https://gmi-software.github.io/react-native-better-clustering/docs/testing) (1.3.0+).
 
 ## Example app
 

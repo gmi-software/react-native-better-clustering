@@ -1,9 +1,10 @@
 // Verifies the published entry points resolve from the packed tarball the way
 // consumers resolve them: every `exports` subpath under Node's `require` and
-// `import` conditions must land on a file in lib/module, and every `types`
-// target must exist. Resolution only — the root export imports react-native
-// and react-native-maps, which cannot run under Node — except for
-// the subpaths with no React Native dependency, which are actually imported.
+// `import` conditions must land on a file in lib/module (`./jest`: in
+// lib/commonjs), and every `types` target must exist. Resolution only — the
+// root export imports react-native and react-native-maps, which cannot run
+// under Node — except for the subpaths with no React Native dependency, which
+// are actually imported.
 // The README's Quick start example is type-checked against the published types
 // of each entry that exports MapView, as an Expo app's tsconfig would check it.
 //
@@ -27,7 +28,11 @@ const NAME = manifest.name
 const IMPORTABLE = {
   './utils': 'packPoints',
   './geojson': 'isClusterFeature',
+  './jest': 'createNitroModulesMock',
 }
+
+// Where each subpath must resolve to; lib/module unless listed here.
+const OUTPUT = { './jest': 'commonjs' }
 
 // Subpaths that export MapView, whose types must also give `Marker` the
 // `cluster` prop. Each is type-checked in a program of its own, so one cannot
@@ -177,9 +182,10 @@ console.log(JSON.stringify(out))
         continue
       }
       const relative = path.relative(realInstalled, fs.realpathSync(file))
-      if (!relative.startsWith(`lib${path.sep}module${path.sep}`)) {
+      const output = path.join('lib', OUTPUT[subpath] ?? 'module')
+      if (!relative.startsWith(output + path.sep)) {
         problems.push(
-          `${subpath} (${condition}) resolved outside lib/module: ${relative}`
+          `${subpath} (${condition}) resolved outside ${output}: ${relative}`
         )
       }
     }

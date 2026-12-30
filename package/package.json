@@ -59,6 +59,10 @@
       "import": "./lib/module/clusterer/index.js",
       "default": "./lib/module/clusterer/index.js"
     },
+    "./jest": {
+      "types": "./lib/typescript/jest/index.d.ts",
+      "default": "./lib/commonjs/jest/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -89,9 +93,9 @@
     "!cpp/cluster_bench"
   ],
   "scripts": {
-    "build": "bob build",
-    "prepare": "bun run specs && bob build",
-    "prepack": "bun run specs && cp ../README.md ./README.md && cp ../LICENSE ./LICENSE && bob build",
+    "build": "bob build && bun scripts/build-jest.mjs",
+    "prepare": "bun run specs && bun run build",
+    "prepack": "bun run specs && cp ../README.md ./README.md && cp ../LICENSE ./LICENSE && bun run build",
     "postpack": "rm ./README.md ./LICENSE",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf android/build node_modules/**/android/build lib",
@@ -103,6 +107,7 @@
     "verify:pack": "node scripts/verify-pack.mjs",
     "verify:exports": "node scripts/verify-exports.mjs",
     "verify:api": "node scripts/verify-api.mjs",
+    "verify:jest": "node scripts/verify-jest.mjs",
     "bench": "node bench/run.mjs",
     "bench:compare": "node bench/compare.mjs",
     "bench:js": "node bench/js/run.mjs",
@@ -169,7 +174,7 @@
   "react-native-builder-bob": {
     "source": "src",
     "output": "lib",
-    "exclude": "**/{__tests__/**,__fixtures__/**,__mocks__/**,*.test.ts,*.test.tsx}",
+    "exclude": "**/{__tests__/**,__fixtures__/**,__mocks__/**,jest/**,*.test.ts,*.test.tsx}",
     "targets": [
       [
         "module",
