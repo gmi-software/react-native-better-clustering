@@ -385,10 +385,10 @@ export function ShopMap({ shops }: { shops: Shop[] }) {
 - **Empty list.** `getLeaves` never throws. It returns `[]` when the index of the
   cluster no longer exists. A screen that was hidden with `<Activity>` builds its
   index again when it shows. Until the index has loaded, `MapView` keeps the
-  clusters it drew before, unless the map moves, and does not call
+  clusters it drew before, also when the map moves, and does not call
   `renderCluster` for them again. But a bubble that renders again because of its
-  own state gets `[]` in that time, so draw a neutral bubble for an empty list,
-  as in the example.
+  own state, or that was too far outside the map to be drawn before, gets `[]`
+  in that time, so draw a neutral bubble for an empty list, as in the example.
 - **Later calls.** Call `getLeaves` while rendering, or from a handler of the
   bubble. Do not store it: after the index is replaced, the stored function
   returns `[]`. If you call it in an effect, put `getLeaves` in the dependencies.

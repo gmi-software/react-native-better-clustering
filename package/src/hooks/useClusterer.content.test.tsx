@@ -886,6 +886,39 @@ describe('useClusterer hidden by Activity', () => {
     const { cluster_id } = clusters.find(isClusterFeature)!.properties
     expect(supercluster.getLeaves(cluster_id)).toEqual(newest.slice(0, 2))
   })
+
+  it('keeps the clusters when the region changes before the new index has loaded', async () => {
+    let clusters: ReturnType<typeof useClusterer<Props>>[0] = []
+    function Screen({ region }: { region: MapRegion }) {
+      clusters = useClusterer(A, MAP_DIMENSIONS, region)[0]
+      return null
+    }
+    const tree = (mode: 'visible' | 'hidden', region: MapRegion) => (
+      <Activity mode={mode}>
+        <Screen region={region} />
+      </Activity>
+    )
+    const { rerender } = render(tree('visible', REGION))
+    await flush()
+    const before = clusters
+    expect(before).toHaveLength(2)
+
+    // Far enough for every point to leave the view.
+    const panned = { ...REGION, longitude: REGION.longitude - 1 }
+    try {
+      fakeClusterEngineBuilds.hold = true
+      rerender(tree('hidden', REGION))
+      rerender(tree('visible', REGION))
+      rerender(tree('visible', panned))
+      expect(clusters).toBe(before)
+
+      fakeClusterEngineBuilds.held.shift()!()
+      await flush()
+      expect(clusters).toEqual([])
+    } finally {
+      fakeClusterEngineBuilds.hold = false
+    }
+  })
 })
 
 describe('useClusterer above maxZoom (#26)', () => {

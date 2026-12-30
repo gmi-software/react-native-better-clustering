@@ -782,6 +782,48 @@ describe('MapView shown again after <Activity> hid it', () => {
     }
   )
 
+  it.each<[string, Partial<MapViewProps>]>([
+    ['default bubbles', {}],
+    ['renderCluster bubbles', { renderCluster: custom }],
+  ])(
+    'keeps its markers and %s mounted, also when it moves',
+    async (_, props) => {
+      const tree = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <Map {...props} />
+        </Activity>
+      )
+      const { container, rerender } = render(tree('visible'))
+      await flush()
+      const elements = () =>
+        renderedMarkers(container).map(({ element }) => element)
+      const before = elements()
+      const expectNoneReplaced = () => {
+        const now = elements()
+        expect(now).toHaveLength(before.length)
+        expect(now.every((element) => before.includes(element))).toBe(true)
+      }
+      expect(before).toHaveLength(SINGLES.length + 1)
+
+      rerender(tree('hidden'))
+      await flush()
+      fakeClusterEngineBuilds.hold = true
+      rerender(tree('visible'))
+      await flush()
+      expectNoneReplaced()
+
+      const { latitude, longitude } = CENTER
+      await settleRegion(
+        regionAt({ latitude: latitude + 0.0001, longitude }, CITY_ZOOM)
+      )
+      expectNoneReplaced()
+
+      await landHeldBuild()
+      await flush()
+      expectNoneReplaced()
+    }
+  )
+
   it('renders when spiderfyMaxLeaves changed while it was hidden', async () => {
     const map = (spiderfyMaxLeaves: number) => (
       <Map

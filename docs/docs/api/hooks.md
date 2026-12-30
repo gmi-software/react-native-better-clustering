@@ -87,7 +87,9 @@ app binary, or because an option is outside its
 boundary (and LogBox in development) shows it. Pass `onError` to handle it
 yourself instead: the hook then keeps returning the clusters from the last
 successful build (`[]` before the first). A build that fails after newer data
-has arrived, or after unmount, is never reported.
+has arrived, or after unmount, is never reported. A build that fails after the
+screen was hidden with `<Activity>` and shown again is started once more, and
+reported only when that fails too.
 
 ```tsx
 const [clusters] = useClusterer(geoJsonPoints, dimensions, region, {
@@ -176,8 +178,9 @@ export function Markers({ points, dimensions, region }: MarkersProps) {
   little more often.
 - Use the `supercluster` that the hook returned together with these clusters.
   The `isLoaded` check is for a screen that React hides and shows again
-  (`<Activity>`): for one render the hook returns the old clusters, but their
-  index is already destroyed, and a query would throw.
+  (`<Activity>`): until its new index has loaded, the hook returns the old
+  clusters, whatever the region. Their index is already destroyed, so a query
+  throws, and so does the `getExpansionRegion()` of these clusters.
 
 ### Loading or no results
 

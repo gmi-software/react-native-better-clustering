@@ -297,15 +297,21 @@ describe('useClusterer live updates', () => {
     const data = feedAt(0)
     let index: ReturnType<typeof useClusterIndex> | null = null
 
-    function Probe() {
-      index = useClusterIndex(data, MAP_DIMENSIONS, REGION)
+    function Probe({ onError }: { onError?: (error: Error) => void }) {
+      index = useClusterIndex(data, MAP_DIMENSIONS, REGION, { onError })
       return null
     }
 
-    function Shown({ visible }: { visible: boolean }) {
+    function Shown({
+      visible,
+      onError,
+    }: {
+      visible: boolean
+      onError?: (error: Error) => void
+    }) {
       return (
         <Activity mode={visible ? 'visible' : 'hidden'}>
-          <Probe />
+          <Probe onError={onError} />
         </Activity>
       )
     }
@@ -345,6 +351,34 @@ describe('useClusterer live updates', () => {
       await settleBuild()
 
       expect(index!.supercluster.isLoaded).toBe(true)
+      expect(heldBuilds).toHaveLength(0)
+    })
+
+    it('builds once more when a build that was hidden meanwhile fails', async () => {
+      const onError = jest.fn()
+      const { rerender } = render(<Shown visible onError={onError} />)
+      rerender(<Shown visible={false} onError={onError} />)
+      rerender(<Shown visible onError={onError} />)
+      await settleBuild(new Error('first'))
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(heldBuilds).toHaveLength(1)
+
+      await settleBuild()
+
+      expect(index!.supercluster.isLoaded).toBe(true)
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('reports that build when it fails again, and stops', async () => {
+      const onError = jest.fn()
+      const { rerender } = render(<Shown visible onError={onError} />)
+      rerender(<Shown visible={false} onError={onError} />)
+      rerender(<Shown visible onError={onError} />)
+      await settleBuild(new Error('first'))
+      await settleBuild(new Error('second'))
+
+      expect(onError.mock.calls).toEqual([[new Error('second')]])
       expect(heldBuilds).toHaveLength(0)
     })
   })
