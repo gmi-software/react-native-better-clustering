@@ -82,7 +82,12 @@ export class Supercluster<
    * Options are snapshotted at construction; mutating a passed object afterward has no effect.
    */
   constructor(options?: SuperclusterOptions) {
-    const resolved = { ...DEFAULT_SUPERCLUSTER_OPTIONS, ...options }
+    // An option set to `undefined` is one left out. Spread as it is, it would
+    // replace the default.
+    const given: SuperclusterOptions = Object.fromEntries(
+      Object.entries(options ?? {}).filter(([, value]) => value !== undefined)
+    )
+    const resolved = { ...DEFAULT_SUPERCLUSTER_OPTIONS, ...given }
 
     // `viewportTileSize` defaults to `extent` rather than to a fixed number,
     // so a custom `extent` keeps react-native-clusterer's zoom selection.
@@ -562,12 +567,14 @@ export class Supercluster<
         coordinates: [feature.longitude, feature.latitude],
       },
       properties: {
+        // First, as in supercluster: `clusterProperties` add fields, and never
+        // replace the ones below.
+        ...aggregated,
         cluster: true,
         cluster_id: clusterId,
         point_count: feature.count,
         point_count_abbreviated: abbreviateCount(feature.count),
         getExpansionRegion: () => this.getClusterExpansionRegion(clusterId),
-        ...aggregated,
         // The caller says with `C` what `clusterProperties` adds.
       } as ClusterFeature<C>['properties'],
     }

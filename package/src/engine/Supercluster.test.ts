@@ -47,6 +47,7 @@ mock.module('react-native-nitro-modules', () => ({
 }))
 
 const { Supercluster } = await import('./publicSupercluster')
+const { DEFAULT_SUPERCLUSTER_OPTIONS } = await import('./defaults')
 
 const SAMPLE_POINT: PointFeature = {
   type: 'Feature',
@@ -68,6 +69,22 @@ describe('Supercluster default options', () => {
     expect(mockEngine.setOptions).toHaveBeenCalledWith(
       expect.objectContaining({ minZoom: 1, maxZoom: 20 })
     )
+  })
+
+  it('reads an option set to undefined as one left out', () => {
+    new Supercluster().load([SAMPLE_POINT])
+    const defaults = mockEngine.setOptions.mock.calls as unknown[][]
+    const expected = defaults[0]
+    expect(expected).toBeDefined()
+
+    for (const name of Object.keys(DEFAULT_SUPERCLUSTER_OPTIONS)) {
+      jest.clearAllMocks()
+      mockEngine.isBuilt = false
+      new Supercluster({ [name]: undefined }).load([SAMPLE_POINT])
+      expect(mockEngine.setOptions.mock.calls as unknown[][]).toEqual([
+        expected!,
+      ])
+    }
   })
 })
 
@@ -361,6 +378,50 @@ describe('Supercluster pointIndex identity', () => {
 
     expect(feature).toBe(validPoint)
     expect(feature?.properties.id).toBe('valid')
+  })
+})
+
+describe('Supercluster cluster properties', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockEngine.isBuilt = false
+  })
+
+  it('keeps its own fields when an aggregate has the same name', () => {
+    mockEngine.getClusters.mockReturnValueOnce([
+      {
+        id: 42,
+        latitude: 37.78,
+        longitude: -122.42,
+        count: 1200,
+        isCluster: true,
+        parentId: -1,
+        pointIndex: -1,
+        minLeafId: 0,
+        values: [1, 2, 3, 4, 5, 6],
+      },
+    ])
+
+    const clusterer = new Supercluster({
+      clusterProperties: [
+        { source: 'cluster', reduce: 'sum' },
+        { source: 'cluster_id', reduce: 'sum' },
+        { source: 'stats.point_count', reduce: 'sum' },
+        { source: 'a', key: 'point_count_abbreviated', reduce: 'sum' },
+        { source: 'a', key: 'getExpansionRegion', reduce: 'sum' },
+        { source: 'a', key: 'total', reduce: 'sum' },
+      ],
+    }).load([SAMPLE_POINT])
+    const [cluster] = clusterer.getClusters([...WORLD_BBOX], 3)
+
+    expect(cluster?.properties).toEqual({
+      cluster: true,
+      cluster_id: 42,
+      point_count: 1200,
+      point_count_abbreviated: '1.2k',
+      getExpansionRegion: expect.any(Function),
+      total: 6,
+    })
   })
 })
 

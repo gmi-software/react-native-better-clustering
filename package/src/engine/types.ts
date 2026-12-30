@@ -15,7 +15,10 @@ export type { ReducerKind }
 export interface ClusterPropertyConfig {
   /** Dot-path into point `properties` (e.g. `myValue` or `data.price`). */
   source: string
-  /** Output key on cluster properties. Defaults to the last segment of `source`. */
+  /**
+   * Output key on cluster properties. Defaults to the last segment of `source`.
+   * The built-in fields of a cluster, such as `point_count`, keep their value.
+   */
   key?: string
   /** Aggregation reducer applied across cluster leaves. */
   reduce: ReducerKind
