@@ -1,0 +1,374 @@
+{
+ "generatedAt": "2026-12-28T23:15:15.367Z",
+ "platform": "android",
+ "appId": "com.nitromapcluster.example",
+ "flow": "flow06.yaml",
+ "device": {
+  "kind": "Android device",
+  "model": "RMX3081",
+  "android": "13",
+  "abi": "arm64-v8a"
+ },
+ "runs": [
+  {
+   "run": 1,
+   "lib": "rnbc:margin50",
+   "count": 50000,
+   "attempt": 1,
+   "startedAt": "2026-12-28T23:15:15.687Z",
+   "load": [
+    4.71337890625,
+    6.47412109375,
+    6.61328125
+   ],
+   "memory": {
+    "mounted": {
+     "pssBytes": 559607808,
+     "nativeHeapBytes": 245514240,
+     "javaHeapBytes": 52297728
+    },
+    "done": {
+     "pssBytes": 782391296,
+     "nativeHeapBytes": 336864256,
+     "javaHeapBytes": 63459328
+    }
+   },
+   "result": {
+    "library": "react-native-better-clustering",
+    "version": "main",
+    "count": 50000,
+    "variant": "margin50",
+    "platform": "android",
+    "osVersion": "33",
+    "frameIntervalMs": 16.4,
+    "baseline": {
+     "jsHeap": {
+      "heapBytes": 12582912,
+      "allocatedBytes": 9775192
+     }
+    },
+    "mount": {
+     "firstMarkersMs": 1123.6,
+     "settledMs": 1124.4,
+     "markerMounts": 0,
+     "clusterMounts": 64,
+     "mounted": 64,
+     "minMounted": 0,
+     "frames": 46,
+     "frameIntervalMs": 16.4,
+     "maxGapMs": 540.9,
+     "blockedMs": 1510,
+     "droppedFrames": 136,
+     "ui": {
+      "frames": 89,
+      "maxGapMs": 551.9,
+      "blockedMs": 985.7,
+      "droppedFrames": 101
+     },
+     "jsHeap": {
+      "heapBytes": 41943040,
+      "allocatedBytes": 39236728
+     }
+    },
+    "zoom": {
+     "steps": [
+      {
+       "ui": {
+        "frames": 57,
+        "maxGapMs": 426.5,
+        "blockedMs": 440.8,
+        "droppedFrames": 65
+       },
+       "zoom": 8,
+       "regionMs": 306.7,
+       "updatedMs": 819.3,
+       "markerMounts": 0,
+       "clusterMounts": 76,
+       "mounted": 81,
+       "minMounted": 64,
+       "frames": 37,
+       "frameIntervalMs": 16.4,
+       "maxGapMs": 426.4,
+       "blockedMs": 638.7,
+       "droppedFrames": 80
+      },
+      {
+       "ui": {
+        "frames": 60,
+        "maxGapMs": 317.6,
+        "blockedMs": 305.5,
+        "droppedFrames": 50
+       },
+       "zoom": 10,
+       "regionMs": 213.9,
+       "updatedMs": 599.6,
+       "markerMounts": 33,
+       "clusterMounts": 61,
+       "mounted": 98,
+       "minMounted": 81,
+       "frames": 38,
+       "frameIntervalMs": 16.4,
+       "maxGapMs": 324.1,
+       "blockedMs": 436.3,
+       "droppedFrames": 58
+      },
+      {
+       "ui": {
+        "frames": 79,
+        "maxGapMs": 72.4,
+        "blockedMs": 31.2,
+        "droppedFrames": 18
+       },
+       "zoom": 12,
+       "regionMs": 186.5,
+       "updatedMs": 495.1,
+       "markerMounts": 41,
+       "clusterMounts": 2,
+       "mounted": 45,
+       "minMounted": 45,
+       "frames": 76,
+       "frameIntervalMs": 16.4,
+       "maxGapMs": 81.9,
+       "blockedMs": 60.6,
+       "droppedFrames": 19
+      },
+      {
+       "ui": {
+        "frames": 82,
+        "maxGapMs": 24.8,
+        "blockedMs": 0,
+        "droppedFrames": 0
+       },
+       "zoom": 14,
+       "regionMs": 41,
+       "updatedMs": 337.9,
+       "markerMounts": 0,
+       "clusterMounts": 0,
+       "mounted": 6,
+       "minMounted": 6,
+       "frames": 82,
+       "frameIntervalMs": 16.4,
+       "maxGapMs": 25.2,
+       "blockedMs": 0,
+       "droppedFrames": 3
+      },
+      {
+       "ui": {
+        "frames": 61,
+        "maxGapMs": 230,
+        "blockedMs": 184.1,
+        "droppedFrames": 33
+       },
+       "zoom": 10,
+       "regionMs": 217,
+       "updatedMs": 217,
+       "markerMounts": 33,
+       "clusterMounts": 65,
+       "mounted": 98,
+       "minMounted": 0,
+       "frames": 47,
+       "frameIntervalMs": 16.4,
+       "maxGapMs": 228.3,
+       "blockedMs": 295.4,
+       "droppedFrames": 39
+      },
+      {
+       "ui": {
+        "frames": 58,
+        "maxGapMs": 265.6,
+        "blockedMs": 258,
+        "droppedFrames": 48
+       },
+       "zoom": 6,
+       "regionMs": 275.2,
+       "updatedMs": 631.2,
+       "markerMounts": 0,
+       "clusterMounts": 64,
+       "mounted": 64,
+       "minMounted": 64,
+       "frames": 38,
+       "frameIntervalMs": 16.4,
+       "maxGapMs": 263.9,
+       "blockedMs": 433.2,
+       "droppedFrames": 66
+      }
+     ],
+     "ui": {
+      "frames": 397,
+      "maxGapMs": 426.5,
+      "blockedMs": 1219.6,
+      "droppedFrames": 214
+     },
+     "frames": 318,
+     "frameIntervalMs": 16.4,
+     "maxGapMs": 426.4,
+     "blockedMs": 1864.2,
+     "droppedFrames": 268
+    },
+    "motion": {
+     "zoomIn": {
+      "regionMs": 2328.5,
+      "markerMounts": 50,
+      "clusterMounts": 274,
+      "mounted": 98,
+      "minMounted": 81,
+      "frames": 48,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 1037.2,
+      "blockedMs": 2118.7,
+      "droppedFrames": 181,
+      "ui": {
+       "frames": 101,
+       "maxGapMs": 848.7,
+       "blockedMs": 1397.4,
+       "droppedFrames": 130
+      }
+     },
+     "zoomOut": {
+      "regionMs": 3069.5,
+      "markerMounts": 68,
+      "clusterMounts": 357,
+      "mounted": 81,
+      "minMounted": 81,
+      "frames": 62,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 1171.8,
+      "blockedMs": 2691.6,
+      "droppedFrames": 225,
+      "ui": {
+       "frames": 105,
+       "maxGapMs": 617.7,
+       "blockedMs": 2106.9,
+       "droppedFrames": 185
+      }
+     },
+     "pan": {
+      "regionMs": 1577.6,
+      "markerMounts": 0,
+      "clusterMounts": 58,
+      "mounted": 86,
+      "minMounted": 81,
+      "frames": 98,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 113.6,
+      "blockedMs": 181.5,
+      "droppedFrames": 78,
+      "ui": {
+       "frames": 133,
+       "maxGapMs": 64.1,
+       "blockedMs": 43.2,
+       "droppedFrames": 61
+      }
+     }
+    },
+    "peak": [
+     {
+      "zoom": 6,
+      "updatedMs": 636,
+      "markerMounts": 0,
+      "clusterMounts": 59,
+      "mounted": 64,
+      "minMounted": 64,
+      "frames": 44,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 291.5,
+      "blockedMs": 433.8,
+      "droppedFrames": 60,
+      "ui": {
+       "frames": 63,
+       "maxGapMs": 216.3,
+       "blockedMs": 209.4,
+       "droppedFrames": 47
+      }
+     },
+     {
+      "zoom": 8.1,
+      "updatedMs": 1699.2,
+      "markerMounts": 17,
+      "clusterMounts": 283,
+      "mounted": 305,
+      "minMounted": 64,
+      "frames": 64,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 1050.6,
+      "blockedMs": 2043.7,
+      "droppedFrames": 208,
+      "ui": {
+       "frames": 119,
+       "maxGapMs": 878.9,
+       "blockedMs": 1180.4,
+       "droppedFrames": 157
+      }
+     },
+     {
+      "zoom": 9.1,
+      "updatedMs": 1386.4,
+      "markerMounts": 97,
+      "clusterMounts": 154,
+      "mounted": 331,
+      "minMounted": 295,
+      "frames": 31,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 553,
+      "blockedMs": 1457.6,
+      "droppedFrames": 131,
+      "ui": {
+       "frames": 64,
+       "maxGapMs": 559.3,
+       "blockedMs": 936.3,
+       "droppedFrames": 96
+      }
+     },
+     {
+      "zoom": 6,
+      "updatedMs": 949.6,
+      "markerMounts": 0,
+      "clusterMounts": 63,
+      "mounted": 64,
+      "minMounted": 64,
+      "frames": 58,
+      "frameIntervalMs": 16.4,
+      "maxGapMs": 376.6,
+      "blockedMs": 723.1,
+      "droppedFrames": 76,
+      "ui": {
+       "frames": 78,
+       "maxGapMs": 209.2,
+       "blockedMs": 427.5,
+       "droppedFrames": 58
+      }
+     }
+    ],
+    "press": {
+     "pointCount": 1825,
+     "regionMs": 1136.4,
+     "markerMounts": 1,
+     "clusterMounts": 176,
+     "mounted": 193,
+     "minMounted": 64,
+     "frames": 48,
+     "frameIntervalMs": 16.4,
+     "maxGapMs": 658.4,
+     "blockedMs": 1398.3,
+     "droppedFrames": 138,
+     "ui": {
+      "frames": 98,
+      "maxGapMs": 521.8,
+      "blockedMs": 694.1,
+      "droppedFrames": 94
+     }
+    },
+    "jsHeap": {
+     "heapBytes": 100663296,
+     "allocatedBytes": 44349352
+    }
+   },
+   "loadEnd": [
+    3.19189453125,
+    5.384765625,
+    6.1650390625
+   ]
+  }
+ ],
+ "phone": "battery 100% temp 31.6C"
+}
