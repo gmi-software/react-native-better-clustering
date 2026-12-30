@@ -1,5 +1,6 @@
 import { Platform, Settings } from 'react-native'
 import { BENCH_LIBRARIES, type BenchLibraryId } from '../bench/libraries'
+import { PLACE_COUNTS } from './places'
 
 /** What the showcase plays by itself: see `SCRIPTS` in `ShowcaseScreen`. */
 export type ShowcaseScript = 'demo' | 'tour'
@@ -27,7 +28,8 @@ export function readShowcaseLaunch(): ShowcaseLaunch | null {
   const [library, count, script] = value.split(':')
   if (
     !Object.hasOwn(BENCH_LIBRARIES, library) ||
-    !(Number(count) > 0) ||
+    // Not any number: `Infinity` would never finish loading.
+    !PLACE_COUNTS.includes(Number(count)) ||
     (script !== 'demo' && script !== 'tour')
   ) {
     return null

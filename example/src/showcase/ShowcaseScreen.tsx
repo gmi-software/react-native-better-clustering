@@ -45,10 +45,10 @@ import {
   COURIER_INTERVAL_MS,
   couriersAt,
   generatePlaces,
+  PLACE_COUNTS,
   type Place,
 } from './places'
 
-const COUNTS = [10_000, 50_000, 100_000]
 const DEFAULT_COUNT = 50_000
 const SEED = 7
 
@@ -197,6 +197,8 @@ export function ShowcaseScreen() {
     mapRef.current = map as MapHandle | null
   }, [])
 
+  /** Which start of the map a load belongs to: a restart begins the next. */
+  const generation = useRef(0)
   const load = useCallback(() => {
     // The card says so for two frames first: on react-native-map-clustering
     // the next render is the last thing the screen draws for a while.
@@ -204,7 +206,12 @@ export function ShowcaseScreen() {
     // No index holds this many markers: an empty one built in between must
     // not pass for the answer.
     watch.expect(-1)
+    const started = generation.current
     void twoFrames().then(() => {
+      // Restarted meanwhile: these places are not the ones that map asked for.
+      if (generation.current !== started) {
+        return
+      }
       const next = generatePlaces(count, SEED)
       watch.expect(next.length)
       setPlaces(next)
@@ -302,6 +309,7 @@ export function ShowcaseScreen() {
     setCouriersOn(false)
     setTick(0)
     setOptionsOpen(false)
+    generation.current += 1
     watch.reset()
     setRound((value) => value + 1)
   }
@@ -397,7 +405,7 @@ export function ShowcaseScreen() {
           </View>
           <Text style={styles.optionsHeading}>Places</Text>
           <View style={styles.chips}>
-            {COUNTS.map((option) => (
+            {PLACE_COUNTS.map((option) => (
               <Chip
                 key={option}
                 label={option.toLocaleString('en-US')}

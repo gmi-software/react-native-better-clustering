@@ -118,6 +118,9 @@ const RURAL_SHARE = 0.03
 /** One place in six of a city lies in its suburbs, three times as far out. */
 const SUBURB_SHARE = 0.16
 
+/** How many places the showcase can load. */
+export const PLACE_COUNTS = [10_000, 50_000, 100_000]
+
 /**
  * `count` places in Poland, as a map of places looks: most of them in the
  * cities, in proportion to their population, dense in the centre and thinner
