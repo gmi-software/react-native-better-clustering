@@ -11,6 +11,7 @@ import { recordClusters, recordCustomClusterMount, stats } from '../hud/stats'
 import { useEngineBuildCounter } from '../hud/useEngineBuildCounter'
 
 const SAMPLE_INTERVAL_MS = 500
+const BUBBLE_ANCHOR = { x: 0.5, y: 0.5 }
 
 /** The bubble. An effect counts its mounts, so drawing one sets no state. */
 function CustomBubble({ label }: { label: string }) {
@@ -67,6 +68,9 @@ function CustomCluster({
   return (
     <Marker
       ref={marker}
+      // The middle of the bubble on the cluster: Google Maps would stand it on
+      // the coordinate.
+      anchor={BUBBLE_ANCHOR}
       coordinate={{ latitude, longitude }}
       onPress={onPress}
       tracksViewChanges={tracksViewChanges}
