@@ -157,7 +157,7 @@ the ratios between the libraries carry over to a phone. On
 0.18 s old, against 2.8 s with react-native-map-clustering. Both are timed when
 React hands an update to the map, which draws it later. The simulator and
 emulator runs since 29 October used builds between 1.1.0 and 1.2.0, the
-phone's a build of `main` before 1.3.0.
+phone's the last build before the 1.3.0 release.
 
 ### The hook benchmark
 
