@@ -6,13 +6,22 @@ import { fakeReanimated } from '../__tests__/fakes/fakeReanimated'
 import type { ClusterFeature } from '../geojson/types'
 import type { ClusterMarkerProps } from './ClusterMarker'
 
+const textProps: Array<Record<string, unknown>> = []
+const viewProps: Array<Record<string, unknown>> = []
+
 // Registered before the module under test is imported (below), so its
 // react-native / reanimated / maps imports resolve to these stubs.
 mock.module('react-native', () => ({
   Platform: { select: (options: Record<string, unknown>) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
-  Text: 'Text',
-  View: 'View',
+  Text: (props: { children?: React.ReactNode }) => {
+    textProps.push(props)
+    return React.createElement('rn-text', null, props.children)
+  },
+  View: (props: { children?: React.ReactNode }) => {
+    viewProps.push(props)
+    return React.createElement('rn-view', null, props.children)
+  },
 }))
 
 const withTiming = jest.fn(fakeReanimated.withTiming)
@@ -338,6 +347,124 @@ describe('ClusterMarker redraw', () => {
     )
 
     expect(redraw).not.toHaveBeenCalled()
+  })
+})
+
+describe('ClusterMarker count', () => {
+  const withCount = (count: number): ClusterFeature => ({
+    ...CLUSTER,
+    properties: { ...CLUSTER.properties, point_count: count },
+  })
+  const flatStyle = (props?: Record<string, unknown>) =>
+    Object.assign({}, ...[props?.style].flat()) as Record<string, number>
+  const lastText = () => {
+    const props = textProps.at(-1)
+    return {
+      label: props?.children,
+      fontSize: flatStyle(props).fontSize ?? NaN,
+      scale: props?.maxFontSizeMultiplier,
+    }
+  }
+
+  beforeEach(() => {
+    textProps.length = 0
+    viewProps.length = 0
+    redraw.mockClear()
+  })
+
+  it.each([
+    [999, '999'],
+    [1_000, '1k'],
+    [1_250, '1.3k'],
+    [9_999, '10k'],
+    [999_499, '999k'],
+    [999_500, '1M'],
+    [999_999, '1M'],
+    [1_000_000, '1M'],
+    [1_250_000, '1.3M'],
+    [9_999_999, '10M'],
+    [12_345_678, '12M'],
+  ])('shows %i markers as %s', (count, label) => {
+    const { queryByText } = render(
+      <ClusterMarker {...baseProps({ feature: withCount(count) })} />
+    )
+
+    expect(queryByText(label)).not.toBeNull()
+  })
+
+  // `fits` is the largest font size at which every label of that shape stays
+  // inside the bubble, measured on iOS in the heaviest system font. Bold Text
+  // cannot go past it, and Roboto is narrower.
+  it.each([
+    [5, '5', 1.65, 30],
+    [88, '88', 1.65, 30],
+    [8_000, '8k', 1.65, 30],
+    [1_000_000, '1M', 1.65, 30],
+    [100, '100', 1.3, 24.6],
+    [128, '128', 1.3, 24.6],
+    [888, '888', 1.3, 24.6],
+    [88_000, '88k', 1.3, 23.9],
+    [88_000_000, '88M', 1.2, 22.4],
+    [6_800, '6.8k', 1.15, 21],
+    [8_888_888, '8.9M', 1.05, 19.6],
+    [888_888, '889k', 1, 18.3],
+    [888_888_888, '889M', 1, 17.4],
+    [4_294_967_295, '4295M', 1, 14],
+  ])(
+    'enlarges %i as far as "%s" fits the bubble',
+    (count, label, scale, fits) => {
+      render(<ClusterMarker {...baseProps({ feature: withCount(count) })} />)
+
+      const text = lastText()
+      expect(text).toMatchObject({ label, scale })
+      expect(text.fontSize * scale).toBeLessThanOrEqual(fits)
+    }
+  )
+
+  it('draws the count with the look its limits were measured for', () => {
+    render(<ClusterMarker {...baseProps({ feature: withCount(128) })} />)
+
+    const text = textProps.at(-1)
+    expect(text).toMatchObject({ numberOfLines: 1 })
+    // On by default. Without it, the count ignores the system text size.
+    expect(text).not.toHaveProperty('allowFontScaling')
+    // Android fits the text once, and may use the frame of the old count.
+    expect(text).not.toHaveProperty('adjustsFontSizeToFit')
+    expect(flatStyle(text)).toMatchObject({
+      fontWeight: '700',
+      letterSpacing: -0.3,
+      fontSize: 18,
+    })
+    // The coloured circle, the innermost view.
+    expect(flatStyle(viewProps.at(-1))).toMatchObject({ width: 51, height: 51 })
+  })
+
+  it.each([
+    ['a plain', 0],
+    ['a fading', 250],
+  ])('updates the count of %s mounted bubble', (_, fadeInDuration) => {
+    const props = baseProps({ fadeInDuration })
+    const { getByText, rerender } = render(
+      <ClusterMarker {...props} feature={withCount(5)} />
+    )
+    const text = getByText('5')
+    expect(lastText()).toEqual({ label: '5', fontSize: 14, scale: 1.65 })
+
+    const steps: Array<[number, ReturnType<typeof lastText>]> = [
+      [100, { label: '100', fontSize: 18, scale: 1.3 }],
+      [5, { label: '5', fontSize: 14, scale: 1.65 }],
+      [6_800, { label: '6.8k', fontSize: 18, scale: 1.15 }],
+      [888_888, { label: '889k', fontSize: 18, scale: 1 }],
+      [100, { label: '100', fontSize: 18, scale: 1.3 }],
+    ]
+    for (const [count, expected] of steps) {
+      redraw.mockClear()
+      rerender(<ClusterMarker {...props} feature={withCount(count)} />)
+
+      expect(getByText(expected.label as string)).toBe(text)
+      expect(lastText()).toEqual(expected)
+      expect(redraw).toHaveBeenCalledTimes(1)
+    }
   })
 })
 

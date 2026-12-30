@@ -16,6 +16,33 @@ const HALO_SCALE = 1.18
 const SHADOW_PADDING = 6
 
 /**
+ * How far the system text size may enlarge a count of one or two characters.
+ * The bubble keeps its size. This leaves room for a font wider than the
+ * system's, such as a `clusterFontFamily`.
+ */
+const MAX_TEXT_SCALE = 1.65
+
+/**
+ * The labels too wide for {@linkcode MAX_TEXT_SCALE}, with every digit written
+ * as 0. Each scale keeps the label inside the coloured circle in San
+ * Francisco's heaviest weight, so Bold Text fits too. Roboto is narrower.
+ * `adjustsFontSizeToFit` is no substitute: Android fits a text once, and may do
+ * so to the frame of the bubble's old count.
+ */
+const WIDE_LABELS: Partial<
+  Record<string, { maxScale: number; fontSize?: number }>
+> = {
+  '000': { maxScale: 1.3 },
+  '00k': { maxScale: 1.3 },
+  '0.0k': { maxScale: 1.15 },
+  '000k': { maxScale: 1 },
+  '0.0M': { maxScale: 1.05 },
+  '00M': { maxScale: 1.2 },
+  '000M': { maxScale: 1, fontSize: 17 },
+  '0000M': { maxScale: 1, fontSize: 14 },
+}
+
+/**
  * How long a fade-in or glide waits before it starts. Mounting a zoom step's
  * bubbles (a hundred or more annotations around the screen) can hold the UI
  * thread for a few hundred milliseconds, and Reanimated times animations by
@@ -182,6 +209,11 @@ function clusterBubbleMetrics(pointCount: number): {
 }
 
 function formatClusterCount(count: number): string {
+  // From where thousands would round up to `1000k`.
+  if (count >= 999_500) {
+    const millions = count / 1_000_000
+    return `${millions.toFixed(millions < 9.95 ? 1 : 0).replace(/\.0$/, '')}M`
+  }
   if (count >= 10_000) {
     return `${Math.round(count / 1000)}k`
   }
@@ -272,11 +304,13 @@ function ClusterMarker({
   glideDuration = fadeInDuration,
 }: ClusterMarkerProps) {
   const points = feature.properties.point_count
-  const { width, height, fontSize, size, haloSize } =
+  const { width, height, size, haloSize, ...metrics } =
     clusterBubbleMetrics(points)
   const innerSize = size - BUBBLE_BORDER_WIDTH * 2
   const [longitude, latitude] = feature.geometry.coordinates
   const label = formatClusterCount(points)
+  const { maxScale = MAX_TEXT_SCALE, fontSize = metrics.fontSize } =
+    WIDE_LABELS[label.replace(/\d/g, '0')] ?? {}
 
   // The bubble keeps its native marker while its cluster splits, merges or
   // changes colour, but with `tracksViewChanges` off Google Maps keeps showing
@@ -335,6 +369,8 @@ function ClusterMarker({
           ]}
         >
           <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={maxScale}
             style={[
               styles.text,
               {
