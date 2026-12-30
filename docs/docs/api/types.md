@@ -19,8 +19,9 @@ import type {
 options (`radius`, `minPoints`, `onClusterPress`, `renderCluster`, etc.).
 
 `RenderClusterProps` is passed to `renderCluster`: a `ClusterFeature` plus
-`onPress`, `clusterColor`, `clusterTextColor`, `clusterFontFamily`, and
-`tracksViewChanges`.
+`onPress`, `clusterColor`, `clusterTextColor`, `clusterFontFamily`,
+`tracksViewChanges`, and [`getLeaves`](./mapview.md#use-the-markers-in-a-cluster)
+(1.3.0+).
 
 ### The type of a `ref`
 

@@ -85,9 +85,9 @@ Nitro is installed; the first one, from the library's own code, names the cause.
 With Android Gradle Plugin 9, the Android build fails with an error about the
 Kotlin Gradle plugin (`Cannot add extension with name 'kotlin'`), or about
 `libraryVariants` / `applicationVariants`, once an app turns on AGP 9's
-built-in Kotlin or its new DSL. The React Native 0.87 and 0.88 app templates
-and `react-native-nitro-modules` (0.37.1 and earlier) still apply the Kotlin
-plugin themselves, so keep the opt-outs those templates set in
+built-in Kotlin or its new DSL. The React Native 0.87, 0.88 and 0.89 app
+templates and `react-native-nitro-modules` (0.37.2 and earlier) still apply the
+Kotlin plugin themselves, so keep the opt-outs those templates set in
 `android/gradle.properties`:
 
 ```properties
@@ -162,11 +162,11 @@ point `id`.
 ## Zooming stutters with many markers
 
 The default `radius` matches react-native-map-clustering, so a drop-in swap
-draws the same clusters. With the default `extent: 512` it clusters markers
-that are about 12–24 pt apart on screen, while a default cluster bubble is
-32–56 pt wide. Dense data therefore covers the map with overlapping bubbles,
-and every zoom step mounts hundreds of new native markers, which stalls the
-map.
+draws the same clusters. On a phone, with the default `extent: 512`, it joins
+markers that are up to about 24–48 pt apart on screen, while a default cluster
+bubble is 32–56 pt wide. Dense data therefore covers the map with overlapping
+bubbles, and every zoom step mounts hundreds of new native markers, which
+stalls the map.
 
 Pass a larger `radius`, about twice the default: roughly 12% of the map width,
 which is around 50 on a phone:
@@ -175,10 +175,13 @@ which is around 50 on a phone:
 <MapView radius={Dimensions.get('window').width * 0.12}>{markers}</MapView>
 ```
 
-In the example app's 50,000-marker scenario on an iOS simulator, doubling the
-radius cut the bubbles on screen by about two thirds and made the longest frame
-during a pinch about four times shorter. Each cluster then covers a larger
-area, so pressing one zooms in less.
+On a mid-range Android phone with 50,000 markers, this cut the markers and
+bubbles on the map at zoom 8.1 from 399 to 98, and the longest freeze in a zoom
+from 1,160 to 322 ms. Each cluster then covers a larger area, so a press on it
+zooms in less.
+
+[Slower phones](./performance.md#slower-phones) compares this with the other
+props that help, and says what each one costs.
 
 ## Some markers never appear on the map
 

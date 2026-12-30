@@ -12,6 +12,7 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -2200,6 +2201,69 @@ static void testBuildFromFollowsMovingPoints() {
   }
 }
 
+// Apps key a cluster's marker by its first leaf, so with `minPoints` 2 that leaf
+// must stay the smallest point of the cluster, after build() and after
+// buildFrom(). With a larger `minPoints` it can be another point.
+static void testFirstLeafIsTheSmallestPoint() {
+  const int32_t size = 3000;
+  const auto check = [](const ClusterEngineCore& engine, const char* what) {
+    int32_t clustersChecked = 0;
+    for (int32_t z = engine.options().minZoom; z <= engine.options().maxZoom; z++) {
+      for (const auto& node : engine.getClusters({85.0, -85.0, 180.0, -180.0, static_cast<double>(z)})) {
+        if (!node.isCluster) continue;
+        const auto first = engine.getLeaves(node.id, 1, 0);
+        assert(first.size() == 1);
+        int32_t smallest = std::numeric_limits<int32_t>::max();
+        for (const auto& leaf : engine.getLeaves(node.id, 0, 0)) {
+          smallest = std::min(smallest, leaf.pointIndex);
+        }
+        if (first[0].pointIndex != smallest) {
+          std::printf("%s: cluster %d starts with point %d, not %d\n", what, node.id, first[0].pointIndex, smallest);
+          assert(false);
+        }
+        clustersChecked++;
+      }
+    }
+    assert(clustersChecked > 0);
+  };
+
+  for (const char* name : bench::kDatasetNames) {
+    bench::Dataset points = bench::generateDataset(name, size);
+    const auto engineFor = [&]() {
+      std::vector<int32_t> ids(points.lats.size());
+      std::iota(ids.begin(), ids.end(), 0);
+      ClusterEngineCore engine;
+      ClusterEngineConfig config;
+      config.minPoints = 2;
+      engine.setOptions(config);
+      engine.setPoints(ids.data(), points.lats.data(), points.lngs.data(), ids.size());
+      engine.setCapUpdateCost(false);
+      return engine;
+    };
+
+    ClusterEngineCore base = engineFor();
+    base.build();
+    check(base, "build");
+
+    uint32_t state = 2024u;
+    for (int32_t step = 0; step < 5; step++) {
+      for (int32_t m = 0; m < 10; m++) {
+        const size_t i = parityRandom(state) % points.lats.size();
+        const size_t other = parityRandom(state) % points.lats.size();
+        points.lats[i] = points.lats[other];
+        points.lngs[i] = points.lngs[other];
+      }
+      // A new first point shifts the index of every other one.
+      points.lats.insert(points.lats.begin(), points.lats[parityRandom(state) % points.lats.size()]);
+      points.lngs.insert(points.lngs.begin(), points.lngs[parityRandom(state) % points.lngs.size()]);
+      ClusterEngineCore next = engineFor();
+      assert(next.buildFrom(base));
+      check(next, "buildFrom");
+      base = std::move(next);
+    }
+  }
+}
+
 // buildFrom() declines what it cannot carry over, leaving the engine unbuilt,
 // and carries over an index whose points did not change, or only lost one or
 // swapped ids.
@@ -2428,6 +2492,7 @@ int main() {
   testBufferFuzz();
   testBuildFromMatchesBuild();
   testBuildFromFollowsMovingPoints();
+  testFirstLeafIsTheSmallestPoint();
   testBuildFromDeclinesOtherIndexes();
   std::printf("ClusterEngineCore tests passed.\n");
   return 0;

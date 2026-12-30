@@ -268,7 +268,7 @@
       "distanceMeters": "distanceMeters: number"
     },
     "ReducerKind": "type ReducerKind = 'sum' | 'min' | 'max'",
-    "RenderClusterProps": "type RenderClusterProps = ClusterFeature & { onPress: () => void; clusterColor: string; clusterTextColor: string; clusterFontFamily?: string; tracksViewChanges: boolean; }",
+    "RenderClusterProps": "type RenderClusterProps = ClusterFeature & { onPress: () => void; clusterColor: string; clusterTextColor: string; clusterFontFamily?: string; tracksViewChanges: boolean; getLeaves: (limit?: number, offset?: number) => PointFeature[]; }",
     "Supercluster": "interface Supercluster<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]> extends SuperclusterClass<P, C, Coordinates>; Supercluster: SuperclusterConstructor",
     "Supercluster (engine/Supercluster.d.ts)": {
       "": "class Supercluster<P extends PointProps = AnyProps, C extends object = NonNullable<P>, Coordinates extends PointCoordinates = [ number, number ]>",

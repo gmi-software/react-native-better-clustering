@@ -87,6 +87,8 @@ export const fakeClusterEngineBuilds = {
 // Must match PACK_POINTS_MAGIC_V2 in utils/packPoints.ts.
 const MAGIC_V2 = 0x4e4d4332
 
+const INT32_MAX = 2 ** 31 - 1
+
 interface PointProps {
   index: number
   values: number[]
@@ -288,6 +290,18 @@ export function createFakeClusterEngine(): FakeClusterEngine {
     getLeaves(clusterId, limit, offset) {
       requireAlive('getLeaves')
       fakeClusterEngineStats.getLeaves++
+      // Rejects the same limits and offsets as the native engine, which takes
+      // any that does not fit an int32 for "all of them".
+      if (limit > 0 && limit < INT32_MAX && !Number.isInteger(limit)) {
+        throw new Error('ClusterEngine: limit must be a whole number.')
+      }
+      if (
+        !(offset <= 0) &&
+        !(offset >= INT32_MAX) &&
+        !Number.isInteger(offset)
+      ) {
+        throw new Error('ClusterEngine: offset must be a whole number.')
+      }
       return requireIndex()
         .getLeaves(clusterId, limit <= 0 ? Infinity : limit, offset)
         .map(toNode)

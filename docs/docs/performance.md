@@ -17,7 +17,7 @@ ceiling. Where each step runs decides what a large dataset costs.
 | Packing the points into a buffer and copying them into the engine (`setPoints`) | JS thread; the copy is a synchronous native call | When markers are added, removed, moved or reordered |
 | Building the index | A background thread | After each copy; when a few markers moved and `minPoints` is 2 or less, only around them (see [live updates](./api/engine.md#live-updates)) |
 | Finding the clusters in the region (`getClusters`) | JS thread, a synchronous native call | Each region update; while the map moves, at most every `clusterUpdateIntervalMs`; after a cluster press, once the camera settles |
-| Reading a cluster's markers (`getLeaves`) | JS thread, a synchronous native call | On a cluster press with `onClusterPress`, and for spiderfy |
+| Reading a cluster's markers (`getLeaves`) | JS thread, a synchronous native call | On a cluster press with `onClusterPress`, for spiderfy, and each time `renderCluster` calls `getLeaves` (1.3.0+) |
 | Mounting and drawing markers and cluster bubbles | `react-native-maps`, on the UI thread | Whenever the visible markers and clusters change |
 | Fading and gliding the default bubbles | Reanimated, on the UI thread | On zoom |
 
@@ -35,6 +35,75 @@ ceiling. Where each step runs decides what a large dataset costs.
   a larger `radius` (see
   [Zooming stutters with many markers](./troubleshooting.md#zooming-stutters-with-many-markers)),
   a smaller `clusterRenderMargin`, and stable `key`s on your markers.
+
+## Slower phones
+
+On a slower phone, a zoom over many markers can freeze the map. The time goes
+into mounting and drawing markers and bubbles, not into clustering. These props
+change how much of that work there is, and when it runs. All of them exist in
+1.2.0.
+
+| Change | What it helps | What it costs |
+|--------|---------------|---------------|
+| `radius={Dimensions.get('window').width * 0.12}`: twice the default | Zooms, jumps and the first markers. **Start here** | Fewer and larger clusters. A press on a cluster zooms in less |
+| `clusterRenderMargin={50}`: half the default | Zooms and jumps, less than `radius` does | Clusters just outside the screen are not ready, so a fast pan can show an empty edge for a moment |
+| `clusterUpdateIntervalMs={0}`: no updates while the map moves | A zoom, while it runs | The old clusters stay until the map stops. The work can then come as one freeze at the end. After a pan, that freeze is longer: 227 ms instead of 77 |
+| `animationEnabled={false}`: no fade and no glide | The wait after a cluster press | New bubbles appear at once. The longest freeze can get longer: 883 ms instead of 444 in jumps to whole zoom levels. Without Reanimated there is no animation, so this changes nothing |
+
+A longer `clusterUpdateIntervalMs`, such as 500, did not help in our test: one
+change of the clusters is enough to freeze the map.
+
+### What we measured
+
+The numbers are for a Realme 8 Pro (Snapdragon 720G, Android 13) with Google
+Maps and 50,000 markers, on 28 December 2026. Each one is the median of 3 runs,
+in milliseconds. "Blocked" adds up the time in which the map drew no new frame:
+for each gap between two frames, the part over 50 ms.
+
+| | Defaults | `radius` × 2 | Interval 0 | No animation |
+|---|---|---|---|---|
+| Zoom in and out: blocked | 4,465 | 1,378 | 708 | 4,207 |
+| Zoom in and out: longest freeze | 1,160 | 322 | 330 | 1,235 |
+| Jump to zoom 8.1 and 9.1: blocked | 3,589 | 636 | 3,923 | 2,489 |
+| Jump to zoom 8.1 and 9.1: longest freeze | 1,264 | 323 | 1,276 | 1,414 |
+| Jumps to whole zoom levels: longest freeze | 444 | 162 | 418 | 883 |
+| Cluster press, until the camera stops | 1,058 | 485 (another cluster) | 1,115 | 620 |
+| Pan: blocked | 98 | 6 | 190 | 94 |
+| Pan: longest freeze | 77 | 56 | 227 | 99 |
+| Markers and bubbles at zoom 8.1 | 399 | 98 | 399 | 399 |
+
+Read them with care:
+
+- **This was not a released version.** It was a build of
+  [`main` at 6674068](https://github.com/gmi-software/react-native-better-clustering/commit/6674068),
+  after 1.2.0, with a patch that adds the measurements. The test tool Maestro
+  ran the app, and the app moved the map, not a finger.
+- **The interval result is a best case.** Both zooms ended on a whole zoom
+  level, where the fewest markers show. The jumps show the other case: just
+  above a whole level, the map froze for as long as with the defaults.
+- **The press times are not for the same cluster.** The test presses the largest
+  cluster. With the larger radius, that cluster had 7,018 markers instead of
+  1,825, so the camera made another move. Don't compare 485 with 1,058.
+- **No animation can also be slower.** In six jumps to whole zoom levels, the
+  map was blocked for 2,086 ms, against 1,655 ms with the defaults.
+- **The pans say little about `radius`.** The numbers are small, and the runs
+  with the two settings overlap.
+- **`clusterRenderMargin` ran in another build**, so it is not in the table. A
+  margin of 50 changed the blocked time of the zoom from 4,988 to 3,396 ms, and
+  the longest freeze from 1,174 to 879 ms.
+- We did not measure two of these changes together.
+
+The
+[full results](https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-28/README.md)
+have the range of each number, the other marker counts, and the raw files.
+
+### Google Maps on iOS
+
+Use react-native-maps 1.29.0 or newer there. At least 1.26.0 to 1.28.2 ignore
+`tracksViewChanges={false}` when a marker mounts with it, so Google Maps keeps
+drawing that marker again and again
+([react-native-maps#6089](https://github.com/react-native-maps/react-native-maps/issues/6089)).
+We found this in the code and did not measure it.
 
 ## Measurements
 
