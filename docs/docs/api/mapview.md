@@ -228,29 +228,50 @@ markers and vehicles that move up to 10 times a second.
 Pass `renderCluster` for full control over the cluster bubble:
 
 ```tsx
+import { useEffect, useRef } from 'react'
+import { Text, View } from 'react-native'
 import MapView, {
   type RenderClusterProps,
 } from 'react-native-better-clustering'
-import { Marker } from 'react-native-maps'
+import { Marker, type MapMarker } from 'react-native-maps'
 
-const renderCluster = (cluster: RenderClusterProps) => {
+function ClusterBubble(cluster: RenderClusterProps) {
   const [longitude, latitude] = cluster.geometry.coordinates
+  const count = cluster.properties.point_count
+
+  // Draw the bubble again once it has mounted, and when the count changes.
+  const marker = useRef<MapMarker>(null)
+  useEffect(() => {
+    marker.current?.redraw()
+  }, [count])
 
   return (
     <Marker
+      ref={marker}
       coordinate={{ latitude, longitude }}
       onPress={cluster.onPress}
       tracksViewChanges={cluster.tracksViewChanges}
     >
-      {/* your cluster bubble */}
+      <View style={{ padding: 8, backgroundColor: 'black' }}>
+        <Text style={{ color: 'white' }}>{count}</Text>
+      </View>
     </Marker>
   )
 }
+
+const renderCluster = (cluster: RenderClusterProps) => (
+  <ClusterBubble {...cluster} />
+)
 
 <MapView renderCluster={renderCluster} {...props}>
   {/* markers */}
 </MapView>
 ```
+
+Keep the call to `redraw()`. With `tracksViewChanges` off, the default, Google
+Maps keeps the first image of a marker. On Android, react-native-maps takes that
+image before the bubble has its layout, so without `redraw()` a new bubble can
+miss its text or be cut off.
 
 Return `null` to hide a cluster (1.3.0+; 1.2.0 throws). Its markers stay hidden
 too, until the cluster splits or [spiderfies](#markers-at-the-same-location).
@@ -309,8 +330,7 @@ function ShopCluster(cluster: RenderClusterProps) {
   // No shops: the index is not ready yet, so do not show them as closed.
   const color = shops.length === 0 ? 'black' : open ? 'green' : 'gray'
 
-  // With `tracksViewChanges` off, Google Maps keeps the first image of a
-  // marker, so ask for a new one when the bubble looks different.
+  // Draw the bubble again once it has mounted, and when it looks different.
   const marker = useRef<MapMarker>(null)
   useEffect(() => {
     marker.current?.redraw()
