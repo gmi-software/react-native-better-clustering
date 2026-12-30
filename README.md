@@ -40,7 +40,7 @@ Here the build runs on a background thread. The previous markers stay on the map
 | JS blocked by 10 renders with new marker elements | 53 s | **1.0 s** |
 | Average age of the positions while 20 vehicles move | 2.8 s | **0.18 s** |
 
-<sub>Realme 8 Pro (Snapdragon 720G), Release builds, medians of 3 runs, 30 December 2026, with a build of `main` before 1.3.0 (`628b698`). "Blocked" adds up the part over 50 ms of every gap between two frames. The third row does not apply if you keep the same children, for example with `useMemo`. [All results](./example/bench/results/android-phone-2026-12-30-benchmark/README.md), [method](./example/bench/README.md).</sub>
+<sub>Realme 8 Pro (Snapdragon 720G), Release builds, medians of 3 runs, 30 December 2026, with a build of `main` before 1.3.0 (`628b698`). "Blocked" adds up the part over 50 ms of every gap between two frames. The age is timed when React hands a position to the map, which draws it later. The third row does not apply if you keep the same children, for example with `useMemo`. [All results](./example/bench/results/android-phone-2026-12-30-benchmark/README.md), [method](./example/bench/README.md).</sub>
 
 Zooming over a country with the same phone, markers and bubble, with the defaults of 1.3.0:
 
