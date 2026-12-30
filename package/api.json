@@ -76,6 +76,10 @@
       "Clusterer": "Clusterer",
       "ClustererInputProps": "ClustererInputProps",
       "ClustererProps": "ClustererProps"
+    },
+    "./jest": {
+      "NitroModulesMock": "NitroModulesMock",
+      "createNitroModulesMock": "createNitroModulesMock"
     }
   },
   "augmentations": {
@@ -234,6 +238,10 @@
       "longitude": "longitude: number",
       "longitudeDelta": "longitudeDelta: number"
     },
+    "NitroModulesMock": {
+      "": "interface NitroModulesMock",
+      "NitroModules": "NitroModules: { createHybridObject(name: string): object; hasHybridObject(name: string): boolean; updateMemorySize<T>(hybridObject: T): T; }"
+    },
     "PackPointsOptions": {
       "": "interface PackPointsOptions",
       "values": "values?: number[][]"
@@ -319,6 +327,7 @@
     "coordinatesToRegion": "function coordinatesToRegion(coordinates: Array<{ latitude: number; longitude: number; }>): MapRegion",
     "coordsToGeoJSONFeature": "function coordsToGeoJSONFeature<P extends object>(coords: CoordInput, properties: P): PointFeature<P>; function coordsToGeoJSONFeature<P extends AnyProps = AnyProps>(coords: CoordInput, properties?: P): PointFeature<P>",
     "createClusterEngine": "function createClusterEngine(): ClusterEngine",
+    "createNitroModulesMock": "function createNitroModulesMock(hybridObjects?: Record<string, () => object>): NitroModulesMock",
     "formatDistance": "function formatDistance(meters: number): string",
     "getNearestPoints": "function getNearestPoints<T extends GeoCoordinate>(points: T[], origin: GeoCoordinate, limit: number, radiusKm?: number): Array<PointWithDistance & T>",
     "haversineDistance": "function haversineDistance(a: GeoCoordinate, b: GeoCoordinate): number",

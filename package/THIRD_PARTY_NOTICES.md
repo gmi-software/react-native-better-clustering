@@ -1,7 +1,8 @@
 # Third-party notices
 
 The C++ clustering core (`cpp/ClusterEngineCore.hpp`) is a port of the
-following projects. Their license notices are reproduced below.
+following projects. The mock for tests (`lib/commonjs/jest/index.js`) includes
+both. Their license notices are reproduced below.
 
 ## supercluster
 

@@ -85,6 +85,14 @@ const CONDITIONS = {
   'default': { folder: 'lib/module/', extension: '.js' },
 }
 
+// The mock for tests is one CommonJS file. Jest prefers `react-native` over
+// `default`, so that condition would make it load TypeScript source.
+const TEST_ENTRY = './jest'
+const TEST_CONDITIONS = {
+  types: CONDITIONS.types,
+  default: { folder: 'lib/commonjs/', extension: '.js' },
+}
+
 // Resolvers take the first condition that matches, so one that comes too early
 // hides these. Nothing after `default` is ever used.
 const HIDES = {
@@ -160,7 +168,7 @@ function readBuildFile(file) {
 
 // Checks one target and returns the module it leads to, such as `hooks/index`,
 // or null when it leads to none.
-function moduleOf(label, condition, target) {
+function moduleOf(label, condition, target, expectations = CONDITIONS) {
   if (typeof target !== 'string' || !target.startsWith('./')) {
     problems.push(
       `${label}: must be a path that starts with ./, not ${JSON.stringify(target)}`
@@ -171,7 +179,7 @@ function moduleOf(label, condition, target) {
   if (!packed.has(file)) {
     problems.push(`${label}: ${file} is not in the package`)
   }
-  const expected = CONDITIONS[condition]
+  const expected = expectations[condition]
   if (expected == null) return null
   // A component entry may be .tsx.
   const name = file.replace(/(?<!\.d)\.tsx$/, '.ts')
@@ -209,10 +217,18 @@ function checkEntry(subpath, entry) {
   }
   const targets =
     entry != null && typeof entry === 'object' ? entry : { default: entry }
+  const expectations = subpath === TEST_ENTRY ? TEST_CONDITIONS : CONDITIONS
   const conditions = Object.keys(targets)
-  for (const condition of Object.keys(CONDITIONS)) {
+  for (const condition of Object.keys(expectations)) {
     if (!conditions.includes(condition)) {
       problems.push(`${label}: has no "${condition}" condition`)
+    }
+  }
+  if (subpath === TEST_ENTRY) {
+    for (const condition of conditions) {
+      if (!(condition in TEST_CONDITIONS)) {
+        problems.push(`${label}: must not have a "${condition}" condition`)
+      }
     }
   }
   conditions.forEach((condition, index) => {
@@ -226,7 +242,12 @@ function checkEntry(subpath, entry) {
   })
   const modules = {}
   for (const [condition, target] of Object.entries(targets)) {
-    modules[condition] = moduleOf(`${label}["${condition}"]`, condition, target)
+    modules[condition] = moduleOf(
+      `${label}["${condition}"]`,
+      condition,
+      target,
+      expectations
+    )
   }
   checkSameModule(label, modules)
   return modules.default

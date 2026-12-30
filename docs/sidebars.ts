@@ -21,6 +21,7 @@ const sidebars: SidebarsConfig = {
       ],
     },
     'performance',
+    'testing',
     'troubleshooting',
     'compatibility',
   ],
