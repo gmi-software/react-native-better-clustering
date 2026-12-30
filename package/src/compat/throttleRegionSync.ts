@@ -16,6 +16,8 @@ export function createThrottleRegionSyncState(): ThrottleRegionSyncState {
 
 export interface ThrottleRegionSyncDeps {
   intervalMs: number
+  /** Whether the sync for a region should wait until the map stops. */
+  shouldHold?: (region: Region) => boolean
   now?: () => number
   schedule?: (
     callback: () => void,
@@ -25,12 +27,19 @@ export interface ThrottleRegionSyncDeps {
 }
 
 /**
+ * How long after the last region a held sync happens anyway. react-native-maps
+ * does not report every stop, and two fingers can rest on the map.
+ */
+const HELD_SYNC_DELAY_MS = 300
+
+/**
  * Throttles cluster region syncs during continuous map movement.
  *
  * When `intervalMs` is 0, skips in-gesture syncs (caller should flush on settle).
  * Otherwise performs an immediate sync when the interval has elapsed (leading edge)
  * and schedules a trailing sync for the latest region when calls arrive faster
- * than `intervalMs`.
+ * than `intervalMs`. A sync that `shouldHold` holds back waits for the settle, or
+ * for the regions to stop coming.
  */
 export function scheduleThrottledRegionSync(
   region: Region,
@@ -44,6 +53,27 @@ export function scheduleThrottledRegionSync(
     return
   }
 
+  // Wrapped so the fallback has the same signature as `deps.schedule`;
+  // `setTimeout` itself is overloaded differently per runtime's typings.
+  const schedule =
+    deps.schedule ??
+    ((callback: () => void, delayMs: number) => setTimeout(callback, delayMs))
+  const syncLatest = () => {
+    state.timerId = null
+    if (state.latestRegion != null) {
+      sync(state.latestRegion)
+      state.lastSyncAt = deps.now?.() ?? Date.now()
+    }
+  }
+  const syncOrHold = (next: Region) => {
+    if (deps.shouldHold?.(next) === true) {
+      state.timerId = schedule(syncLatest, HELD_SYNC_DELAY_MS)
+    } else {
+      sync(next)
+    }
+    state.lastSyncAt = deps.now?.() ?? Date.now()
+  }
+
   const now = deps.now?.() ?? Date.now()
   const elapsed = now - state.lastSyncAt
 
@@ -53,8 +83,7 @@ export function scheduleThrottledRegionSync(
       clearSchedule(state.timerId)
       state.timerId = null
     }
-    sync(region)
-    state.lastSyncAt = now
+    syncOrHold(region)
     return
   }
 
@@ -62,22 +91,12 @@ export function scheduleThrottledRegionSync(
     return
   }
 
-  // Wrapped so the fallback has the same signature as `deps.schedule`;
-  // `setTimeout` itself is overloaded differently per runtime's typings.
-  const schedule =
-    deps.schedule ??
-    ((callback: () => void, delayMs: number) => setTimeout(callback, delayMs))
-  const delay = deps.intervalMs - elapsed
-
   state.timerId = schedule(() => {
     state.timerId = null
-    const latestRegion = state.latestRegion
-    if (latestRegion == null) {
-      return
+    if (state.latestRegion != null) {
+      syncOrHold(state.latestRegion)
     }
-    sync(latestRegion)
-    state.lastSyncAt = deps.now?.() ?? Date.now()
-  }, delay)
+  }, deps.intervalMs - elapsed)
 }
 
 /** Cancels any pending trailing sync and performs an immediate sync. */

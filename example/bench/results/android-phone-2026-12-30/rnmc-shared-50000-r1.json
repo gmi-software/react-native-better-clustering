@@ -1,0 +1,172 @@
+{
+  "generatedAt": "2026-12-30T14:49:28.177Z",
+  "platform": "android",
+  "appId": "com.nitromapcluster.example.motion",
+  "flow": "flow.yaml",
+  "driver": "app",
+  "device": {
+    "kind": "Android device",
+    "model": "RMX3081",
+    "android": "13",
+    "abi": "arm64-v8a"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lib": "rnmcsame",
+      "count": 50000,
+      "attempt": 1,
+      "memory": {
+        "baseline": {
+          "pssBytes": 379324416,
+          "nativeHeapBytes": 124211200,
+          "javaHeapBytes": 34611200
+        },
+        "zoomed": {
+          "pssBytes": 450939904,
+          "nativeHeapBytes": 173203456,
+          "javaHeapBytes": 31285248
+        }
+      },
+      "result": {
+        "count": 50000,
+        "variant": "rnmcsame",
+        "steps": {
+          "zoomInWhole": {
+            "settledMs": 1075,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 1163,
+              "max": 1213
+            },
+            "updatesMoving": 1,
+            "shown": 282,
+            "bubbles": 234,
+            "sizes": [
+              234
+            ]
+          },
+          "zoomOutWhole": {
+            "settledMs": 1059,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 1261,
+              "max": 1311
+            },
+            "updatesMoving": 1,
+            "shown": 324,
+            "bubbles": 324,
+            "sizes": [
+              324
+            ]
+          },
+          "zoomInPart": {
+            "settledMs": 1073,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 3016,
+              "max": 3066
+            },
+            "updatesMoving": 1,
+            "shown": 482,
+            "bubbles": 410,
+            "sizes": [
+              410
+            ]
+          },
+          "zoomOutPart": {
+            "settledMs": 1055,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 1163,
+              "max": 1213
+            },
+            "updatesMoving": 0,
+            "shown": 280,
+            "bubbles": 280,
+            "sizes": []
+          },
+          "panSlow": {
+            "settledMs": 1058,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 196,
+              "max": 246
+            },
+            "updatesMoving": 1,
+            "shown": 275,
+            "bubbles": 275,
+            "sizes": [
+              275
+            ]
+          },
+          "panFast": {
+            "settledMs": 568,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 540,
+              "max": 590
+            },
+            "updatesMoving": 1,
+            "shown": 285,
+            "bubbles": 285,
+            "sizes": [
+              285
+            ]
+          },
+          "zoomInCity": {
+            "settledMs": 1048,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 0,
+              "max": 0
+            },
+            "updatesMoving": 0,
+            "shown": 12,
+            "bubbles": 0,
+            "sizes": []
+          },
+          "zoomOutCity": {
+            "settledMs": 1064,
+            "moving": {
+              "blocked": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 32,
+              "max": 82
+            },
+            "updatesMoving": 1,
+            "shown": 62,
+            "bubbles": 10,
+            "sizes": [
+              10
+            ]
+          }
+        },
+        "log": []
+      }
+    }
+  ]
+}

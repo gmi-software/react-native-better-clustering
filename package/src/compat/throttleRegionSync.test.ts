@@ -113,6 +113,60 @@ describe('scheduleThrottledRegionSync', () => {
     expect(sync).not.toHaveBeenCalled()
     expect(scheduled).toHaveLength(0)
   })
+
+  it('asks again for each region it holds, and syncs once it may', () => {
+    const shouldHold = jest.fn((next: Region) => next.latitude < 3)
+    const holding = { ...deps(), shouldHold }
+    scheduleThrottledRegionSync(region(1), sync, state, holding)
+    now = 100
+    scheduleThrottledRegionSync(region(2), sync, state, holding)
+    expect(sync).not.toHaveBeenCalled()
+
+    now = 200
+    scheduleThrottledRegionSync(region(3), sync, state, holding)
+    expect(sync).toHaveBeenCalledTimes(1)
+    expect(sync).toHaveBeenCalledWith(region(3))
+    // Both held syncs were cancelled: the later region replaces them.
+    expect(holding.clearSchedule).toHaveBeenCalledTimes(2)
+    expect(state.timerId).toBeNull()
+  })
+
+  it('asks no more often than the interval', () => {
+    const shouldHold = jest.fn(() => true)
+    const holding = { ...deps(), shouldHold }
+    for (now = 0; now < 100; now += 16) {
+      scheduleThrottledRegionSync(region(now), sync, state, holding)
+    }
+    expect(shouldHold).toHaveBeenCalledTimes(1)
+  })
+
+  it('syncs a held region when no other follows it', () => {
+    const holding = { ...deps(), shouldHold: () => true }
+    scheduleThrottledRegionSync(region(1), sync, state, holding)
+    now = 50
+    scheduleThrottledRegionSync(region(2), sync, state, holding)
+    expect(scheduled).toHaveLength(1)
+    expect(scheduled[0]!.delay).toBe(300)
+
+    now = 300
+    scheduled[0]!.callback()
+    expect(sync).toHaveBeenCalledTimes(1)
+    expect(sync).toHaveBeenCalledWith(region(2))
+    expect(state.timerId).toBeNull()
+  })
+
+  it('holds a trailing sync too', () => {
+    let hold = false
+    const holding = { ...deps(), shouldHold: () => hold }
+    scheduleThrottledRegionSync(region(1), sync, state, holding)
+    now = 50
+    scheduleThrottledRegionSync(region(2), sync, state, holding)
+    hold = true
+    now = 100
+    scheduled[0]!.callback()
+    expect(sync).toHaveBeenCalledTimes(1)
+    expect(scheduled[1]!.delay).toBe(300)
+  })
 })
 
 describe('flushThrottledRegionSync', () => {
