@@ -145,8 +145,6 @@ For any other name, `createHybridObject` throws an error with that name in it.
   clearly close together or clearly apart.
 - **Do not compare cluster ids or the order of clusters.** They differ from the
   native engine's.
-- **`createClusterEngine()` does not check its options** in the mock.
-  `MapView`, `useClusterer` and `Supercluster` do.
 - **A warning about the fade.** Without a mock of Reanimated, the library warns
   once per test file that bubbles appear without a fade, also when your app has
   Reanimated. The clusters are the same. To remove the warning, set up

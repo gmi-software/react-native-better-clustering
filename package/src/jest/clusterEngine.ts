@@ -12,6 +12,10 @@
  */
 import Supercluster from 'supercluster'
 
+import {
+  validateClusterId,
+  validateSuperclusterOptions,
+} from '../engine/validateOptions'
 import type { ClusterBounds } from '../specs/ClusterBounds'
 import type { ClusterEngine } from '../specs/ClusterEngine.nitro'
 import type { ClusterEngineOptions } from '../specs/ClusterEngineOptions'
@@ -44,6 +48,10 @@ const MAGIC_V2 = 0x4e4d4332
 
 const INT32_MAX = 2 ** 31 - 1
 
+// Must match CLAMP_MAX_LATITUDE and CLAMP_MAX_LONGITUDE in cpp/GeoUtils.hpp.
+const MAX_LATITUDE = 85.05
+const MAX_LONGITUDE = 180
+
 interface PointProps {
   index: number
   values: number[]
@@ -68,6 +76,11 @@ function reduceValue(kind: ReducerKind, acc: number, value: number): number {
   }
 }
 
+function clamp(value: number, limit: number): number {
+  return Math.max(-limit, Math.min(value, limit))
+}
+
+/** @throws When the buffer is shorter than its layout says. */
 function parseBuffer(buffer: ArrayBuffer): Feature[] {
   const view = new DataView(buffer)
   const isV2 = view.getUint32(0, true) === MAGIC_V2
@@ -91,18 +104,24 @@ function parseBuffer(buffer: ArrayBuffer): Feature[] {
     features.push({
       type: 'Feature',
       properties: { index, values },
-      geometry: { type: 'Point', coordinates: [longitude, latitude] },
+      geometry: {
+        type: 'Point',
+        coordinates: [
+          clamp(longitude, MAX_LONGITUDE),
+          clamp(latitude, MAX_LATITUDE),
+        ],
+      },
     })
   }
   return features
 }
 
-function toNode(feature: Result): EngineClusterNode {
+function toNode(feature: Result, clusterIdOffset: number): EngineClusterNode {
   const [longitude, latitude] = feature.geometry.coordinates
   const properties = feature.properties
   if ('cluster' in properties && properties.cluster) {
     return {
-      id: properties.cluster_id,
+      id: properties.cluster_id + clusterIdOffset,
       latitude: latitude!,
       longitude: longitude!,
       count: properties.point_count,
@@ -155,6 +174,11 @@ export function createClusterEngineMock(
 ): ClusterEngineMock {
   let options: ClusterEngineOptions | null = null
   let points: Feature[] = []
+  // supercluster counts cluster ids from the number of points. Point ids are
+  // positions in the buffer, so with points dropped from it the two could
+  // meet. Added to a cluster id, this keeps it above every point id, where the
+  // native engine puts it.
+  let clusterIdOffset = 0
   let index: Supercluster<PointProps, ClusterProps> | null = null
   // Changes with every setOptions() and setPoints(), so a build started before
   // one of them can tell that its index is out of date.
@@ -205,6 +229,9 @@ export function createClusterEngineMock(
     }).load(points)
   }
 
+  const toNodes = (features: Result[]): EngineClusterNode[] =>
+    features.map((feature) => toNode(feature, clusterIdOffset))
+
   const findPoint = (id: number): Feature | undefined =>
     points.find((point) => point.properties.index === id)
 
@@ -221,7 +248,13 @@ export function createClusterEngineMock(
   const engine: ClusterEngineMock = {
     setOptions(next) {
       requireAlive('setOptions')
-      options = next
+      // Throws before anything changes, so the previous options and index stay.
+      validateSuperclusterOptions({
+        ...next,
+        clusterProperties: [],
+        viewportTileSize: next.extent,
+      })
+      options = { ...next, reducers: [...next.reducers] }
       index = null
       inputVersion++
     },
@@ -230,9 +263,23 @@ export function createClusterEngineMock(
       if (buffer == null) {
         throw new Error('ClusterEngine: setPoints() requires an ArrayBuffer.')
       }
-      points = parseBuffer(buffer)
+      points = []
+      clusterIdOffset = 0
       index = null
       inputVersion++
+      try {
+        points = parseBuffer(buffer)
+      } catch (error) {
+        throw new Error(
+          'ClusterEngine: setPoints() received an invalid buffer layout. Expected output from packPoints().',
+          { cause: error }
+        )
+      }
+      const maxPointId = points.reduce(
+        (max, point) => Math.max(max, point.properties.index),
+        -1
+      )
+      clusterIdOffset = maxPointId + 1 - points.length
     },
     build() {
       requireAlive('build')
@@ -263,16 +310,22 @@ export function createClusterEngineMock(
       return engine.buildAsync()
     },
     getClusters({ west, south, east, north, zoom }) {
-      return requireIndex('getClusters')
-        .getClusters([west, south, east, north], zoom)
-        .map(toNode)
+      return toNodes(
+        requireIndex('getClusters').getClusters(
+          [west, south, east, north],
+          zoom
+        )
+      )
     },
     getChildren(clusterId) {
       const current = requireIndex('getChildren')
-      return ofCluster(() => current.getChildren(clusterId), []).map(toNode)
+      validateClusterId(clusterId)
+      const id = clusterId - clusterIdOffset
+      return toNodes(ofCluster(() => current.getChildren(id), []))
     },
     getLeaves(clusterId, limit, offset) {
       const current = requireIndex('getLeaves')
+      validateClusterId(clusterId)
       // Rejects the same limits and offsets as the native engine, which takes
       // any that does not fit an int32 for "all of them".
       if (limit > 0 && limit < INT32_MAX && !Number.isInteger(limit)) {
@@ -287,38 +340,39 @@ export function createClusterEngineMock(
       }
       const point = findPoint(clusterId)
       if (point != null) {
-        return offset <= 0 ? [toNode(point)] : []
+        return offset <= 0 ? toNodes([point]) : []
       }
       const size = limit > 0 ? limit : Infinity
       const skipped = Math.max(offset, 0)
-      return ofCluster(
-        () => current.getLeaves(clusterId, size, skipped) as Result[],
-        []
-      ).map(toNode)
+      const id = clusterId - clusterIdOffset
+      return toNodes(
+        ofCluster(() => current.getLeaves(id, size, skipped) as Result[], [])
+      )
     },
     getClusterBounds(clusterId) {
       const current = requireIndex('getClusterBounds')
+      validateClusterId(clusterId)
+      const id = clusterId - clusterIdOffset
       const point = findPoint(clusterId)
       const leaves =
         point != null
           ? [point]
-          : ofCluster(
-              () => current.getLeaves(clusterId, Infinity) as Feature[],
-              []
-            )
+          : ofCluster(() => current.getLeaves(id, Infinity) as Feature[], [])
       return leaves.length > 0 ? boundsOf(leaves) : undefined
     },
     getClusterExpansionZoom(clusterId) {
       const current = requireIndex('getClusterExpansionZoom')
+      validateClusterId(clusterId)
       const { maxZoom } = options!
       if (findPoint(clusterId) != null) {
         return maxZoom + 1
       }
+      const id = clusterId - clusterIdOffset
       return ofCluster(() => {
         // Throws for an unknown id. getClusterExpansionZoom() may not: it
         // reads a zoom out of any number.
-        current.getChildren(clusterId)
-        return current.getClusterExpansionZoom(clusterId)
+        current.getChildren(id)
+        return current.getClusterExpansionZoom(id)
       }, maxZoom)
     },
     dispose() {

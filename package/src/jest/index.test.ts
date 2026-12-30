@@ -162,4 +162,72 @@ describe('createNitroModulesMock', () => {
     expect(engine.getLeaves(clusterId, 1, 0)).toHaveLength(1)
     expect(engine.getLeaves(clusterId, NaN, 1)).toHaveLength(1)
   })
+
+  it('clamps coordinates that are out of range', () => {
+    const engine = createEngine()
+    engine.setPoints(packPoints([{ latitude: -120, longitude: 181 }]).buffer)
+    engine.build()
+
+    const box = { north: -85.05, south: -85.05, east: 180, west: 180 }
+    expect(engine.getClusters({ ...WORLD, south: -90, zoom: 5 })).toMatchObject(
+      [{ id: 0, latitude: -85.05, longitude: 180 }]
+    )
+    expect(engine.getClusterBounds(0)).toEqual(box)
+  })
+
+  it('keeps cluster ids apart from point ids when points are dropped', () => {
+    const engine = createEngine()
+    const invalid = { latitude: NaN, longitude: 0 }
+    engine.setOptions({ ...OPTIONS, maxZoom: 0 })
+    engine.setPoints(packPoints([...NEAR, invalid, invalid, FAR]).buffer)
+    engine.build()
+
+    const nodes = engine.getClusters({ ...WORLD, zoom: 0 })
+    const { id } = nodes.find((node) => node.isCluster)!
+
+    expect(nodes.find((node) => !node.isCluster)!.id).toBe(4)
+    expect(id).toBeGreaterThan(4)
+    expect(engine.getLeaves(id, 0, 0).map((leaf) => leaf.id)).toEqual([0, 1])
+    expect(engine.getChildren(id)).toHaveLength(2)
+    expect(engine.getClusterBounds(id)!.north).toBe(NEAR[1]!.latitude)
+    expect(engine.getClusterExpansionZoom(id)).toBe(1)
+    expect(engine.getLeaves(4, 0, 0).map((leaf) => leaf.id)).toEqual([4])
+  })
+
+  it('keeps its own copy of the options', () => {
+    const engine = createEngine()
+    const reducers: Array<'sum' | 'max'> = ['sum']
+    engine.setOptions({ ...OPTIONS, reducers })
+    engine.setPoints(packPoints(NEAR, { values: [[10], [30]] }).buffer)
+    reducers[0] = 'max'
+    engine.build()
+
+    expect(engine.getClusters({ ...WORLD, zoom: 5 })[0]!.values).toEqual([40])
+  })
+
+  it('rejects bad options and keeps the index', () => {
+    const { engine } = builtEngine()
+
+    expect(() => engine.setOptions({ ...OPTIONS, radius: -1 })).toThrow(
+      'radius'
+    )
+    expect(engine.getClusters({ ...WORLD, zoom: 5 })).toHaveLength(2)
+  })
+
+  it('drops the points and the index for a malformed buffer', () => {
+    const { engine } = builtEngine()
+
+    expect(() => engine.setPoints(new ArrayBuffer(0))).toThrow('buffer layout')
+    expect(engine.isBuilt).toBe(false)
+    expect(engine.pointCount).toBe(0)
+  })
+
+  it.each([NaN, 1.5, 2 ** 31])('rejects the cluster id %d', (id) => {
+    const { engine } = builtEngine()
+
+    expect(() => engine.getChildren(id)).toThrow('clusterId')
+    expect(() => engine.getLeaves(id, 0, 0)).toThrow('clusterId')
+    expect(() => engine.getClusterBounds(id)).toThrow('clusterId')
+    expect(() => engine.getClusterExpansionZoom(id)).toThrow('clusterId')
+  })
 })
