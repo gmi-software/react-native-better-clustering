@@ -12,6 +12,7 @@ import {
   it,
   mock,
   spyOn,
+  type Mock,
 } from 'bun:test'
 import { act, render, renderHook } from '@testing-library/react'
 import React, {
@@ -22,6 +23,7 @@ import React, {
   Suspense,
   use,
   useEffect,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from 'react'
@@ -44,6 +46,7 @@ mock.module('react-native-nitro-modules', () => ({
 }))
 
 const { isClusterFeature } = await import('../geojson')
+const { Supercluster } = await import('../engine/Supercluster')
 const { useClusterer } = await import('./useClusterer')
 const { useClusterIndex } = await import('./useClusterIndex')
 
@@ -1057,6 +1060,154 @@ describe('useClusterer native memory (#24)', () => {
 
     expect(fakeClusterEngineStats.created).toBe(2)
     expect(fakeClusterEngineStats.disposed).toBe(2)
+  })
+
+  // The build has landed, and React has yet to commit its engine as active.
+  describe('of a landed build that React never commits', () => {
+    const DATA = [dataset(0), dataset(1), dataset(2)]
+    const NEVER = new Promise<never>(() => {})
+    let loads: Mock<typeof Supercluster.prototype.loadAsyncFrom>
+    /** Runs in the layout effect of a commit with new data. */
+    let onCommit: (() => void) | null = null
+
+    beforeEach(() => {
+      fakeClusterEngineBuilds.hold = true
+      loads = spyOn(Supercluster.prototype, 'loadAsyncFrom')
+    })
+
+    afterEach(() => {
+      loads.mockRestore()
+      fakeClusterEngineBuilds.hold = false
+      fakeClusterEngineBuilds.held.length = 0
+    })
+
+    /** Lands the only held build. The hook has its engine when this resolves. */
+    async function land(): Promise<void> {
+      expect(fakeClusterEngineBuilds.held).toHaveLength(1)
+      fakeClusterEngineBuilds.held.shift()!()
+      await loads.mock.results.at(-1)!.value
+    }
+
+    function Map({ data }: { data: PointFeature<Props>[] }) {
+      useClusterer(data, MAP_DIMENSIONS, REGION)
+      useLayoutEffect(() => {
+        onCommit?.()
+      }, [data])
+      return null
+    }
+
+    function Suspended({ when }: { when: boolean }) {
+      if (when) use(NEVER)
+      return null
+    }
+
+    /** A map on a screen that react-freeze suspends while `frozen`. */
+    function Screen({
+      data = DATA[0]!,
+      frozen = false,
+    }: {
+      data?: PointFeature<Props>[]
+      frozen?: boolean
+    }) {
+      return (
+        <Suspense fallback={null}>
+          <Suspended when={frozen} />
+          <Map data={data} />
+        </Suspense>
+      )
+    }
+
+    it('disposes it on unmount', async () => {
+      const { unmount } = render(<Map data={DATA[0]!} />)
+
+      await act(async () => {
+        await land()
+        unmount()
+      })
+
+      expect(fakeClusterEngineStats.created).toBe(1)
+      expect(fakeClusterEngineStats.disposed).toBe(1)
+    })
+
+    it('disposes it when Activity hides the map', async () => {
+      const ui = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <Map data={DATA[0]!} />
+        </Activity>
+      )
+      const { rerender } = render(ui('visible'))
+
+      await act(async () => {
+        await land()
+        rerender(ui('hidden'))
+      })
+
+      expect(fakeClusterEngineStats.created).toBe(1)
+      expect(fakeClusterEngineStats.disposed).toBe(1)
+
+      // Shown again, it builds a new one.
+      rerender(ui('visible'))
+      await act(land)
+
+      expect(fakeClusterEngineStats.created).toBe(2)
+      expect(fakeClusterEngineStats.disposed).toBe(1)
+    })
+
+    it('disposes it when a frozen screen unmounts', async () => {
+      const { rerender, unmount } = render(<Screen />)
+      await act(async () => rerender(<Screen frozen />))
+      await act(land)
+      expect(fakeClusterEngineStats.disposed).toBe(0)
+
+      unmount()
+
+      expect(fakeClusterEngineStats.created).toBe(1)
+      expect(fakeClusterEngineStats.disposed).toBe(1)
+    })
+
+    it('disposes it when a newer build is committed instead', async () => {
+      let show: (screen: { data: PointFeature<Props>[]; frozen?: true }) => void
+      function App() {
+        const [screen, setScreen] = useState({ data: DATA[0]! })
+        show = setScreen
+        return <Screen {...screen} />
+      }
+      render(<App />)
+      await act(land)
+      act(() => show({ data: DATA[1]! }))
+
+      // The second build lands after the commit of newer data, and before the
+      // effects of that commit, which then start the third build. The screen
+      // freezes before React renders the second engine. `act` leaves no time
+      // between a commit and its effects, so this part runs without it.
+      const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+      env.IS_REACT_ACT_ENVIRONMENT = false
+      try {
+        await new Promise<void>((resolve, reject) => {
+          onCommit = () => {
+            onCommit = null
+            land()
+              .then(() => show({ data: DATA[2]!, frozen: true }))
+              .then(resolve, reject)
+          }
+          show({ data: DATA[2]! })
+        })
+        // Until the effects of that commit have started the third build.
+        while (fakeClusterEngineBuilds.held.length === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        }
+      } finally {
+        env.IS_REACT_ACT_ENVIRONMENT = true
+      }
+      expect(fakeClusterEngineStats.created).toBe(3)
+      expect(fakeClusterEngineStats.disposed).toBe(0)
+
+      await act(land)
+      act(() => show({ data: DATA[2]! }))
+
+      // Only the third engine is left, and it serves the map.
+      expect(fakeClusterEngineStats.disposed).toBe(2)
+    })
   })
 })
 
