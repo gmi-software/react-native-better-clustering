@@ -646,6 +646,64 @@ describe('useClusterer rebuilding after a property change', () => {
     }
   )
 
+  it.each(['the first build', 'a rebuild'])(
+    'returns the newest points when properties change during %s',
+    async (kind) => {
+      const moved = (title: string) => [
+        ...points(title),
+        point('d', -122.44, 37.77, title),
+      ]
+      if (kind === 'the first build') {
+        fakeClusterEngineBuilds.hold = true
+      }
+      const { result, rerender } = renderClusterer(points('old'))
+      await flush()
+      let build: (title: string) => PointFeature<Props>[] = points
+      if (kind === 'a rebuild') {
+        build = moved
+        fakeClusterEngineBuilds.hold = true
+        rerender({ data: moved('old') })
+      }
+      rerender({ data: build('newer') })
+      const newest = build('newest')
+      rerender({ data: newest })
+      const { created, getClusters } = fakeClusterEngineStats
+
+      fakeClusterEngineBuilds.held.shift()!()
+      await flush()
+
+      expect(result.current[0]).toContain(newest[2]!)
+      const { cluster_id } =
+        result.current[0].find(isClusterFeature)!.properties
+      expect(result.current[1].getAllLeaves(cluster_id)).toEqual(
+        newest.slice(0, 2)
+      )
+      // Neither another build nor another query.
+      expect(fakeClusterEngineStats.created).toBe(created)
+      expect(fakeClusterEngineStats.getClusters).toBe(getClusters + 1)
+    }
+  )
+
+  it('keeps the points of an overtaken build when newer ones moved', async () => {
+    const at = (longitude: number, title: string) => [
+      ...points(title).slice(0, 2),
+      point('c', longitude, 37.79, title),
+    ]
+    fakeClusterEngineBuilds.hold = true
+    const first = at(-122.4, 'first')
+    const { result, rerender } = renderClusterer(first)
+    const second = at(-122.41, 'second')
+    rerender({ data: second })
+
+    fakeClusterEngineBuilds.held.shift()!()
+    await flush()
+    expect(result.current[0]).toContain(first[2]!)
+
+    fakeClusterEngineBuilds.held.shift()!()
+    await flush()
+    expect(result.current[0]).toContain(second[2]!)
+  })
+
   it('starts a build that waited from the newest points of its content', async () => {
     const moved = (title: string) => [
       ...points(title),
