@@ -5,7 +5,8 @@ export {
   DEFAULT_VIEWPORT_TILE_SIZE,
   GEO_VIEWPORT_TILE_SIZE,
 } from './defaults'
-export { Supercluster } from './Supercluster'
+export { Supercluster } from './publicSupercluster'
+export type { SuperclusterConstructor } from './publicSupercluster'
 export type {
   SuperclusterOptions,
   ClusterPropertyConfig,
@@ -20,6 +21,8 @@ export {
   regionToBBox,
 } from './geometry'
 export type { MapDimensions } from './geometry'
+
+export type { MapRegion } from '../types'
 
 export type { ClusterBounds } from '../specs/ClusterBounds'
 export type { ClusterEngine } from '../specs/ClusterEngine.nitro'

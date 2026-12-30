@@ -21,6 +21,41 @@ react-native-clusterer 5.0.2.
 | `Clusterer` | `Clusterer` from `react-native-better-clustering/clusterer` |
 | `Supercluster` (default export) | `Supercluster` from `react-native-better-clustering/engine` |
 | `isClusterFeature`, `coordsToGeoJSONFeature` | The same names, from `react-native-better-clustering/geojson` |
+| `Supercluster.PointFeature<P>`, `Supercluster.ClusterFeature<C>` (types) | `PointFeature<P>`, `ClusterFeature<C>` from `react-native-better-clustering/geojson` |
+| `Supercluster.PointOrClusterFeature<P, C>` (type) | `PointOrClusterFeature<P>` from the same place. With `C` in 1.3.0+, see below |
+
+### Types in 1.3.0+
+
+The type parameters of `useClusterer<P, C>` and `Clusterer` mean the same: `P` is
+the type of a point's properties, and `C` that of a cluster's. Your
+`Supercluster.PointFeature<P>[]`, which is a `Feature<Point, P>[]` of
+`@types/geojson`, works as `data` without a cast. The differences:
+
+- The coordinates of a `Feature<Point, P>` are a `number[]`. Its type here is
+  `PointFeature<P, number[]>`, and what queries return is
+  `PointOrClusterFeature<P, C, number[]>`.
+- Without `C`, a cluster has no fields here besides
+  [its own](./api/types.md#fields-of-a-cluster), and there `any` for every field.
+- `new Supercluster<P, C>()` becomes `new Supercluster<P, C, number[]>()`.
+- `new Supercluster().load(features)` without types is a type error here. Name the
+  types, with `object` as `C` when you use no `clusterProperties` (see
+  [Your own GeoJSON](./api/types.md#your-own-geojson)).
+
+### Types in 1.2.0
+
+`useClusterer<P>`, `Clusterer<P>` and `Supercluster<P>` have only the first type
+parameter. `P` must be a `type`, not an `interface`, and the array needs a cast:
+
+```tsx
+import type { Supercluster } from 'react-native-clusterer'
+import type { PointFeature } from 'react-native-better-clustering/geojson'
+
+type Place = { id: string; price: number }
+
+function toPoints(markers: Supercluster.PointFeature<Place>[]) {
+  return markers as PointFeature<Place>[]
+}
+```
 
 Both libraries need the New Architecture and `react-native-nitro-modules`. This
 package also needs React Native 0.78+ and declares `react-native-maps` as a peer

@@ -2,12 +2,14 @@ import { isClusterFeature } from '../geojson'
 import type {
   AnyProps,
   ClusterFeature,
+  PointCoordinates,
   PointFeature,
   PointOrClusterFeature,
+  PointProps,
 } from '../geojson/types'
 
-function featureKey<P extends AnyProps>(
-  feature: PointOrClusterFeature<P>
+function featureKey(
+  feature: PointOrClusterFeature<PointProps, object, PointCoordinates>
 ): string {
   const [longitude, latitude] = feature.geometry.coordinates
 
@@ -15,8 +17,9 @@ function featureKey<P extends AnyProps>(
     return `c:${feature.properties.cluster_id}:${latitude}:${longitude}:${feature.properties.point_count}`
   }
 
-  const id =
-    (feature.properties as { id?: string | number }).id ?? feature.id ?? ''
+  // GeoJSON allows `properties: null`.
+  const properties: { id?: unknown } | null = feature.properties
+  const id = properties?.id ?? feature.id ?? ''
   return `p:${id}:${latitude}:${longitude}`
 }
 
@@ -32,16 +35,26 @@ function featureKey<P extends AnyProps>(
  * Pass `keyOf` to match features by a key of your own; it must be unique
  * within each array.
  */
+export function stabilizeClusterFeatures<
+  F extends PointOrClusterFeature<PointProps, object, PointCoordinates>,
+>(previous: F[], next: F[], keyOf?: (feature: F) => string | number): F[]
 export function stabilizeClusterFeatures<P extends AnyProps>(
   previous: Array<PointOrClusterFeature<P>>,
   next: Array<PointOrClusterFeature<P>>,
-  keyOf: (feature: PointOrClusterFeature<P>) => string | number = featureKey
-): Array<PointOrClusterFeature<P>> {
+  keyOf?: (feature: PointOrClusterFeature<P>) => string | number
+): Array<PointOrClusterFeature<P>>
+export function stabilizeClusterFeatures<
+  F extends PointOrClusterFeature<PointProps, object, PointCoordinates>,
+>(
+  previous: F[],
+  next: F[],
+  keyOf: (feature: F) => string | number = featureKey
+): F[] {
   if (next.length === 0 || previous.length === 0) {
     return next
   }
 
-  const prevByKey = new Map<string | number, PointOrClusterFeature<P>>()
+  const prevByKey = new Map<string | number, F>()
   for (const feature of previous) {
     prevByKey.set(keyOf(feature), feature)
   }

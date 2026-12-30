@@ -46,7 +46,7 @@ mock.module('react-native-nitro-modules', () => ({
   },
 }))
 
-const { Supercluster } = await import('./Supercluster')
+const { Supercluster } = await import('./publicSupercluster')
 
 const SAMPLE_POINT: PointFeature = {
   type: 'Feature',
@@ -69,6 +69,10 @@ describe('Supercluster default options', () => {
       expect.objectContaining({ minZoom: 1, maxZoom: 20 })
     )
   })
+})
+
+it('has its public name at runtime', () => {
+  expect(Supercluster.name).toBe('Supercluster')
 })
 
 describe('Supercluster viewport tile size', () => {

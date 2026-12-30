@@ -1,6 +1,13 @@
 import { NitroModules } from 'react-native-nitro-modules'
 
-import type { AnyProps, BBox, ClusterFeature, PointFeature } from '../geojson'
+import type {
+  AnyProps,
+  BBox,
+  ClusterFeature,
+  PointCoordinates,
+  PointFeature,
+  PointProps,
+} from '../geojson'
 import type { ClusterEngine } from '../specs/ClusterEngine.nitro'
 import type { EngineClusterNode } from '../specs/EngineClusterNode'
 import type { MapRegion } from '../types'
@@ -48,21 +55,21 @@ function abbreviateCount(count: number): string {
 }
 
 /**
- * High-level JavaScript wrapper around {@linkcode ClusterEngine} with GeoJSON I/O.
- *
- * Load points once with {@linkcode Supercluster.load} or {@linkcode Supercluster.loadAsync},
- * query clusters, then call {@linkcode Supercluster.destroy} when done.
- *
- * @see `createClusterEngine`
+ * The implementation. Import `Supercluster` from `./publicSupercluster`, which
+ * is this class with the constructor types that apps get.
  */
-export class Supercluster<P extends AnyProps = AnyProps> {
+export class Supercluster<
+  P extends PointProps = AnyProps,
+  C extends object = NonNullable<P>,
+  Coordinates extends PointCoordinates = [number, number],
+> {
   private engine: ClusterEngine | null = null
-  private loadedFeatures: PointFeature<P>[] = []
+  private loadedFeatures: PointFeature<P, Coordinates>[] = []
   /** The array `loadedFeatures` was taken from. */
-  private loadedPoints: PointFeature<P>[] = []
-  private readonly minLeafIndices = new WeakMap<ClusterFeature<P>, number>()
+  private loadedPoints: ReadonlyArray<PointFeature<P, Coordinates>> = []
+  private readonly minLeafIndices = new WeakMap<ClusterFeature<C>, number>()
   private readonly featureIds = new WeakMap<
-    PointFeature<P> | ClusterFeature<P>,
+    PointFeature<P, Coordinates> | ClusterFeature<C>,
     number
   >()
   private destroyed = false
@@ -98,7 +105,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @throws When the instance was {@linkcode Supercluster.destroy destroyed}.
    * @throws When the native module is missing from the app binary.
    */
-  load(points: PointFeature<P>[]): this {
+  load(points: ReadonlyArray<PointFeature<P, Coordinates>>): this {
     this.throwIfDestroyed()
 
     if (this.engine != null) {
@@ -125,7 +132,9 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @throws When the instance was destroyed during the async build.
    * @throws When the native module is missing from the app binary.
    */
-  async loadAsync(points: PointFeature<P>[]): Promise<this> {
+  async loadAsync(
+    points: ReadonlyArray<PointFeature<P, Coordinates>>
+  ): Promise<this> {
     return this.loadAsyncFrom(points, null)
   }
 
@@ -139,8 +148,8 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * of their data this way, from the instance that serves queries meanwhile.
    */
   async loadAsyncFrom(
-    points: PointFeature<P>[],
-    previous: Supercluster<P> | null
+    points: ReadonlyArray<PointFeature<P, Coordinates>>,
+    previous: Supercluster<P, C, Coordinates> | null
   ): Promise<this> {
     this.throwIfDestroyed()
 
@@ -193,7 +202,9 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @throws When the instance was destroyed or has not been loaded.
    * @throws When `points` has a different number of indexable points than were loaded.
    */
-  replaceLoadedFeatures(points: PointFeature<P>[]): void {
+  replaceLoadedFeatures(
+    points: ReadonlyArray<PointFeature<P, Coordinates>>
+  ): void {
     this.throwIfNotInitialized()
 
     if (points === this.loadedPoints) {
@@ -250,7 +261,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
   getClusters(
     bbox: BBox,
     zoom: number
-  ): Array<PointFeature<P> | ClusterFeature<P>> {
+  ): Array<PointFeature<P, Coordinates> | ClusterFeature<C>> {
     this.throwIfNotInitialized()
 
     const viewport = bboxToViewport(bbox, zoom)
@@ -270,7 +281,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
   getClustersFromRegion(
     region: MapRegion,
     mapDimensions: MapDimensions
-  ): Array<PointFeature<P> | ClusterFeature<P>> {
+  ): Array<PointFeature<P, Coordinates> | ClusterFeature<C>> {
     return this.queryRegion(region, mapDimensions, this.options.maxZoom + 1)
   }
 
@@ -285,7 +296,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
   getClustersFromRegionUpToMaxZoom(
     region: MapRegion,
     mapDimensions: MapDimensions
-  ): Array<PointFeature<P> | ClusterFeature<P>> {
+  ): Array<PointFeature<P, Coordinates> | ClusterFeature<C>> {
     return this.queryRegion(region, mapDimensions, this.options.maxZoom)
   }
 
@@ -293,7 +304,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
     region: MapRegion,
     mapDimensions: MapDimensions,
     maxQueryZoom: number
-  ): Array<PointFeature<P> | ClusterFeature<P>> {
+  ): Array<PointFeature<P, Coordinates> | ClusterFeature<C>> {
     this.throwIfDestroyed()
 
     if (!this.isLoaded) {
@@ -327,7 +338,9 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @throws When {@linkcode Supercluster.load load} has not completed.
    * @throws A `RangeError` when `clusterId` is not a 32-bit integer.
    */
-  getChildren(clusterId: number): Array<PointFeature<P> | ClusterFeature<P>> {
+  getChildren(
+    clusterId: number
+  ): Array<PointFeature<P, Coordinates> | ClusterFeature<C>> {
     this.throwIfNotInitialized()
     validateClusterId(clusterId)
 
@@ -345,19 +358,25 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @throws A `RangeError` when `clusterId` is not a 32-bit integer.
    * @throws When `limit` or `offset` is fractional, or `offset` is `NaN`.
    */
-  getLeaves(clusterId: number, limit = 10, offset = 0): PointFeature<P>[] {
+  getLeaves(
+    clusterId: number,
+    limit = 10,
+    offset = 0
+  ): PointFeature<P, Coordinates>[] {
     this.throwIfNotInitialized()
     validateClusterId(clusterId)
 
     // The native engine reads `limit <= 0` as unlimited.
     const nativeLimit = Number.isFinite(limit) ? limit : 0
+    // The cast: every leaf is a point.
     return this.engine!.getLeaves(clusterId, nativeLimit, offset).map(
-      (feature) => this.engineFeatureToGeoJSON(feature) as PointFeature<P>
+      (feature) =>
+        this.engineFeatureToGeoJSON(feature) as PointFeature<P, Coordinates>
     )
   }
 
   /** Returns every leaf in a cluster. Native limit `<= 0` means unlimited. */
-  getAllLeaves(clusterId: number, offset = 0): PointFeature<P>[] {
+  getAllLeaves(clusterId: number, offset = 0): PointFeature<P, Coordinates>[] {
     return this.getLeaves(clusterId, 0, offset)
   }
 
@@ -387,7 +406,9 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @internal The compat `MapView` keys cluster markers by it. Returns
    * `undefined` for a cluster this instance did not return.
    */
-  getClusterMinLeaf(cluster: ClusterFeature<P>): PointFeature<P> | undefined {
+  getClusterMinLeaf(
+    cluster: ClusterFeature<C>
+  ): PointFeature<P, Coordinates> | undefined {
     const index = this.minLeafIndices.get(cluster)
     return index == null ? undefined : this.loadedFeatures[index]
   }
@@ -401,7 +422,9 @@ export class Supercluster<P extends AnyProps = AnyProps> {
    * @internal `useClusterer` and the compat `MapView` key features by it.
    * @throws For a feature this instance did not return.
    */
-  getFeatureId(feature: PointFeature<P> | ClusterFeature<P>): number {
+  getFeatureId(
+    feature: PointFeature<P, Coordinates> | ClusterFeature<C>
+  ): number {
     const id = this.featureIds.get(feature)
     if (id == null) {
       throw new Error(
@@ -444,7 +467,9 @@ export class Supercluster<P extends AnyProps = AnyProps> {
     return bounds == null ? coordinatesToRegion([]) : bboxToRegion(bounds)
   }
 
-  private prepareEngine(points: PointFeature<P>[]): ClusterEngine {
+  private prepareEngine(
+    points: ReadonlyArray<PointFeature<P, Coordinates>>
+  ): ClusterEngine {
     validateSuperclusterOptions(this.options)
 
     // Filtered first so `loadedFeatures` stays index-aligned with the packed
@@ -497,7 +522,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
 
   private engineFeatureToGeoJSON(
     feature: EngineClusterNode
-  ): PointFeature<P> | ClusterFeature<P> {
+  ): PointFeature<P, Coordinates> | ClusterFeature<C> {
     const geoJSON = feature.isCluster
       ? this.toClusterFeature(feature)
       : this.toPointFeature(feature)
@@ -505,23 +530,21 @@ export class Supercluster<P extends AnyProps = AnyProps> {
     return geoJSON
   }
 
-  private toPointFeature(feature: EngineClusterNode): PointFeature<P> {
+  private toPointFeature(
+    feature: EngineClusterNode
+  ): PointFeature<P, Coordinates> {
     const original = this.loadedFeatures[feature.pointIndex]
-    if (original != null) {
-      return original
+    // The engine only returns indices of the points it was given, and those
+    // line up with `loadedFeatures`.
+    if (original == null) {
+      throw new Error(
+        `react-native-better-clustering: the engine returned the unknown point ${feature.pointIndex}.`
+      )
     }
-
-    return {
-      type: 'Feature',
-      geometry: {
-        type: 'Point',
-        coordinates: [feature.longitude, feature.latitude],
-      },
-      properties: {} as P,
-    }
+    return original
   }
 
-  private toClusterFeature(feature: EngineClusterNode): ClusterFeature<P> {
+  private toClusterFeature(feature: EngineClusterNode): ClusterFeature<C> {
     const clusterId = feature.id
     const aggregated =
       this.options.clusterProperties.length > 0
@@ -531,7 +554,7 @@ export class Supercluster<P extends AnyProps = AnyProps> {
           )
         : {}
 
-    const cluster: ClusterFeature<P> = {
+    const cluster: ClusterFeature<C> = {
       type: 'Feature',
       id: clusterId,
       geometry: {
@@ -545,7 +568,8 @@ export class Supercluster<P extends AnyProps = AnyProps> {
         point_count_abbreviated: abbreviateCount(feature.count),
         getExpansionRegion: () => this.getClusterExpansionRegion(clusterId),
         ...aggregated,
-      } as ClusterFeature<P>['properties'],
+        // The caller says with `C` what `clusterProperties` adds.
+      } as ClusterFeature<C>['properties'],
     }
     this.minLeafIndices.set(cluster, feature.minLeafId)
     return cluster

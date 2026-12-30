@@ -152,4 +152,21 @@ describe('stabilizeClusterFeatures', () => {
     expect(result[1]).toBe(previous[1]!)
     expect(result[2]).toBe(next[2]!)
   })
+
+  it('matches points with null properties by their feature id and coordinates', () => {
+    const point = (id: number): PointFeature<null> => ({
+      type: 'Feature',
+      id,
+      geometry: { type: 'Point', coordinates: [21, 52.2] },
+      properties: null,
+    })
+    const previous = [point(1), point(2)]
+    const result = stabilizeClusterFeatures(previous, [point(2), point(3)])
+
+    expect(result[0]).toBe(previous[1]!)
+    expect(result[1]!.id).toBe(3)
+    expect(stabilizeClusterFeatures(previous, [point(1), point(2)])).toBe(
+      previous
+    )
+  })
 })

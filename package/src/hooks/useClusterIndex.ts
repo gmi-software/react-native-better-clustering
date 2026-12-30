@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { isClusterFeature } from '../geojson'
-import type { AnyProps, ClusterFeature, PointFeature } from '../geojson/types'
+import type {
+  AnyProps,
+  PointCoordinates,
+  PointFeature,
+  PointOrClusterFeature,
+  PointProps,
+} from '../geojson/types'
 import type { MapRegion } from '../types'
 import { DEFAULT_SUPERCLUSTER_OPTIONS } from '../engine/defaults'
-import { Supercluster } from '../engine/Supercluster'
+import { Supercluster } from '../engine/publicSupercluster'
 import type { MapDimensions } from '../engine/geometry'
 import {
   createSameContentCache,
@@ -15,12 +21,19 @@ import {
 import { stabilizeClusterFeatures } from './stabilizeClusters'
 import type { UseClustererOptions } from './types'
 
-type Features<P extends AnyProps> = Array<PointFeature<P> | ClusterFeature<P>>
+type Features<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+> = Array<PointOrClusterFeature<P, C, Coordinates>>
 
 /** The array the index content came from, and what it was compared under. */
-interface IndexInput<P extends AnyProps> {
+interface IndexInput<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+> {
   /** The first array with the current index content; builds are keyed on it. */
-  indexed: PointFeature<P>[]
+  indexed: ReadonlyArray<PointFeature<P, Coordinates>>
   /** Bumped whenever the index content changes. */
   version: number
   /** The `clusterProperties` the content was compared under. */
@@ -28,24 +41,36 @@ interface IndexInput<P extends AnyProps> {
 }
 
 /** The loaded engine that queries go to, and the content version it holds. */
-interface ActiveIndex<P extends AnyProps> {
-  supercluster: Supercluster<P>
+interface ActiveIndex<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+> {
+  supercluster: Supercluster<P, C, Coordinates>
   version: number
 }
 
 /** The last stabilized query result, and what it was stabilized from. */
-interface StableClusters<P extends AnyProps> {
-  raw: Features<P>
-  supercluster: Supercluster<P> | null
-  clusters: Features<P>
+interface StableClusters<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+> {
+  raw: Features<P, C, Coordinates>
+  supercluster: Supercluster<P, C, Coordinates> | null
+  clusters: Features<P, C, Coordinates>
 }
 
 /** Result of {@linkcode useClusterIndex}. */
-export interface ClusterIndex<P extends AnyProps> {
+export interface ClusterIndex<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+> {
   /** Visible points and clusters, stabilized across equivalent queries. */
-  clusters: Features<P>
+  clusters: Features<P, C, Coordinates>
   /** The engine serving `clusters`, or an unloaded placeholder before the first load. */
-  supercluster: Supercluster<P>
+  supercluster: Supercluster<P, C, Coordinates>
   /**
    * Whether `supercluster` holds the current `data` content. `false` while a
    * rebuild is pending, when `clusters` still come from the previous content.
@@ -79,11 +104,15 @@ function toError(error: unknown): Error {
  * @param isCluster - Whether the engine made `feature` a cluster: a point's
  *   own properties can say `cluster: true`.
  */
-function withQueriedPoints<P extends AnyProps>(
-  stabilized: Features<P>,
-  raw: Features<P>,
-  isCluster: (feature: PointFeature<P> | ClusterFeature<P>) => boolean
-): Features<P> {
+function withQueriedPoints<
+  P extends PointProps,
+  C extends object,
+  Coordinates extends PointCoordinates,
+>(
+  stabilized: Features<P, C, Coordinates>,
+  raw: Features<P, C, Coordinates>,
+  isCluster: (feature: PointOrClusterFeature<P, C, Coordinates>) => boolean
+): Features<P, C, Coordinates> {
   let result = stabilized
   for (let i = 0; i < raw.length; i++) {
     const feature = raw[i]!
@@ -121,13 +150,17 @@ function withQueriedPoints<P extends AnyProps>(
  * @param isSameFeature - Extra equality a caller needs to share an index, on
  *   top of coordinates and `clusterProperties` inputs.
  */
-export function useClusterIndex<P extends AnyProps = AnyProps>(
-  data: PointFeature<P>[],
+export function useClusterIndex<
+  P extends PointProps = AnyProps,
+  C extends object = NonNullable<P>,
+  Coordinates extends PointCoordinates = [number, number],
+>(
+  data: ReadonlyArray<PointFeature<P, Coordinates>>,
   mapDimensions: MapDimensions,
   region: MapRegion,
   options?: ClusterIndexOptions,
-  isSameFeature?: SameFeature<P>
-): ClusterIndex<P> {
+  isSameFeature?: SameFeature<P, Coordinates>
+): ClusterIndex<P, C, Coordinates> {
   const {
     radius = DEFAULT_SUPERCLUSTER_OPTIONS.radius,
     minZoom = DEFAULT_SUPERCLUSTER_OPTIONS.minZoom,
@@ -159,12 +192,12 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
   // newest array.
   // A new array alone never sets state: a component that creates `data` inline
   // would hand over another one when that renders it again, and so on.
-  const [input, setInput] = useState<IndexInput<P>>(() => ({
+  const [input, setInput] = useState<IndexInput<P, Coordinates>>(() => ({
     indexed: data,
     version: 0,
     clusterPropertiesKey,
   }))
-  const [sameContentCache] = useState<SameContentCache<P>>(
+  const [sameContentCache] = useState<SameContentCache<P, Coordinates>>(
     createSameContentCache
   )
   const sameContent = useMemo(
@@ -192,7 +225,9 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
   }
   const { indexed, version } = current
 
-  const [active, setActive] = useState<ActiveIndex<P> | null>(null)
+  const [active, setActive] = useState<ActiveIndex<P, C, Coordinates> | null>(
+    null
+  )
   // The engine a new build starts from, read when that build starts.
   const activeRef = useRef(active)
   useEffect(() => {
@@ -245,7 +280,7 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
     }
     startedKeyRef.current = buildKey
     buildingRef.current = true
-    const next = new Supercluster<P>({
+    const next = new Supercluster<P, C, Coordinates>({
       radius,
       minZoom,
       maxZoom,
@@ -331,7 +366,7 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region
   const { width, height } = mapDimensions
 
-  const raw = useMemo<Features<P>>(() => {
+  const raw = useMemo<Features<P, C, Coordinates>>(() => {
     if (supercluster == null || !supercluster.isLoaded) {
       return NO_FEATURES
     }
@@ -354,11 +389,13 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
     height,
   ])
 
-  const [stable, setStable] = useState<StableClusters<P>>(() => ({
-    raw,
-    supercluster,
-    clusters: raw,
-  }))
+  const [stable, setStable] = useState<StableClusters<P, C, Coordinates>>(
+    () => ({
+      raw,
+      supercluster,
+      clusters: raw,
+    })
+  )
   let clusters = stable.clusters
   if (raw !== stable.raw) {
     clusters =
@@ -377,7 +414,7 @@ export function useClusterIndex<P extends AnyProps = AnyProps>(
     setStable({ raw, supercluster, clusters })
   }
 
-  const [placeholder] = useState(() => new Supercluster<P>())
+  const [placeholder] = useState(() => new Supercluster<P, C, Coordinates>())
 
   if (buildError != null) {
     throw buildError

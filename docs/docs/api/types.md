@@ -23,6 +23,22 @@ options (`radius`, `minPoints`, `onClusterPress`, `renderCluster`, etc.).
 `tracksViewChanges`, and [`getLeaves`](./mapview.md#use-the-markers-in-a-cluster)
 (1.3.0+).
 
+### The type of a `ref`
+
+The `ref` of `MapView` is the `react-native-maps` map. This works in every
+version:
+
+```tsx
+import { useRef } from 'react'
+import type RNMapView from 'react-native-maps'
+
+const mapRef = useRef<RNMapView>(null)
+// <MapView ref={mapRef} />, then mapRef.current?.animateToRegion(region)
+```
+
+In 1.3.0+, `MapView` and the default export of this package are that type too, so
+you can write `useRef<MapView>(null)`.
+
 ## GeoJSON types (`/geojson`)
 
 ```tsx
@@ -34,8 +50,137 @@ import type {
 } from 'react-native-better-clustering/geojson'
 ```
 
-Cluster properties include `cluster`, `cluster_id`, `point_count`,
-`point_count_abbreviated`, and `getExpansionRegion()`.
+| Type | Description |
+|------|-------------|
+| `PointFeature<P>` | A point. `P` is the type of its `properties` |
+| `ClusterFeature<C>` | A cluster. Its properties are `cluster`, `cluster_id`, `point_count`, `point_count_abbreviated`, `getExpansionRegion()` and the fields of `C` |
+| `PointOrClusterFeature<P>` | Either of them, as queries return it. `isClusterFeature` tells them apart |
+
+In 1.3.0+, two of them take more types: `PointFeature<P, Coordinates>` and
+`PointOrClusterFeature<P, C, Coordinates>`. `Coordinates` is the type of a
+point's coordinates, `[number, number]` unless you say otherwise.
+
+`MapRegion` is exported from `/geojson`, `/hooks` and `/engine` in 1.3.0+. In
+1.2.0, use the `Region` type of `react-native-maps`.
+
+### Your own GeoJSON (1.3.0+) {#your-own-geojson}
+
+`useClusterer`, `Clusterer` and `Supercluster` take any GeoJSON point features:
+the `Feature<Point, P>` of `@types/geojson`, readonly arrays, and properties
+declared as a `type` or an `interface`:
+
+```tsx
+import type { Feature, Point } from 'geojson'
+import type { MapDimensions } from 'react-native-better-clustering/engine'
+import { isClusterFeature } from 'react-native-better-clustering/geojson'
+import { useClusterer, type MapRegion } from 'react-native-better-clustering/hooks'
+
+interface Place {
+  id: string
+  price: number
+}
+
+function usePlaces(
+  places: readonly Feature<Point, Place>[],
+  size: MapDimensions,
+  region: MapRegion
+) {
+  const [features] = useClusterer(places, size, region)
+  return features.map((feature) =>
+    isClusterFeature(feature)
+      ? feature.properties.point_count
+      : feature.properties.price
+  )
+}
+```
+
+In 1.2.0 this is a type error. There, declare the properties as a `type`, not an
+`interface`, and cast the array:
+
+```tsx
+import type { Feature, Point } from 'geojson'
+import type { PointFeature } from 'react-native-better-clustering/geojson'
+
+type Place = { id: string; price: number }
+
+function toPoints(places: Feature<Point, Place>[]) {
+  return places as PointFeature<Place>[]
+}
+```
+
+Points come back as the objects you passed in, never as copies, so in 1.3.0+ they
+also come back with your types:
+
+- **`properties: null`.** GeoJSON allows it, and `Feature<Point>` without a
+  second type says that `properties` can be `null`. Such a point comes back with
+  `null`, and TypeScript asks you to check for it. `clusterProperties` counts it
+  as `0`.
+- **Coordinates.** In `@types/geojson` they are a `number[]`, because a position
+  can also have an altitude. They come back as that `number[]`, with the altitude
+  if there is one. The position of a cluster is always
+  `[longitude, latitude]`.
+
+`Supercluster` cannot read these types from `load()`, so name them when you
+create it. `new Supercluster()` without types takes only the `PointFeature` of
+this package. For features of `@types/geojson`, name three types: the properties
+of a point, the [fields of a cluster](#fields-of-a-cluster) (`object` for none),
+and `number[]` for the coordinates:
+
+```tsx
+import { Supercluster } from 'react-native-better-clustering/engine'
+
+const index = new Supercluster<Place, object, number[]>()
+index.load(places) // Feature<Point, Place>[]
+index.getLeaves(clusterId) // PointFeature<Place, number[]>[]
+```
+
+If the type error for a `Clusterer` is long, name all three types:
+`<Clusterer<Place, object, number[]>>`. The error is then short and names the
+prop that is missing or wrong.
+
+If your `tsconfig.json` sets `exactOptionalPropertyTypes`, which is not part of
+`strict`, a `Feature<Point, P>[]` is still a type error. The `id` of a `Feature`
+can be `undefined`, and that of a `PointFeature` cannot.
+
+### Fields of a cluster
+
+A cluster has no field of your points. It has only the properties in the table
+above, and what [`clusterProperties`](#superclusteroptions) adds. In 1.3.0+, name
+those in the second type parameter of `useClusterer`, `Clusterer` or
+`Supercluster`:
+
+```tsx
+const [features] = useClusterer<Place, { total: number }>(places, size, region, {
+  clusterProperties: [{ source: 'price', key: 'total', reduce: 'sum' }],
+})
+// A cluster has properties.total, and reading properties.price is a type error.
+```
+
+TypeScript does not compare this type with your `clusterProperties`, so keep the
+two in step. The values are always numbers.
+
+If your coordinates are typed as pairs, naming two types can lose that. With an
+`interface` or a readonly array they come back as `number[]`. To get pairs back,
+name the third type too:
+`useClusterer<Place, { total: number }, [number, number]>`. For pairs that are
+`readonly`, the third type is required: `readonly [number, number]`.
+
+Name these types also when you write the type of the result of `useClusterer`, or
+of the `renderItem` parameter: `<Clusterer<Place, { total: number }>>`. TypeScript
+does not read the fields of a cluster from there.
+
+Let TypeScript infer the type of `isClusterFeature`. In 1.3.0+, a type that you
+write, as in `isClusterFeature<Place>(feature)`, is not checked. Clusters of two indexes with
+different fields need a call for each index.
+
+Without the second type:
+
+- **For the points above (1.3.0+)**, a cluster is typed without other fields.
+- **For a `PointFeature<P>[]` that 1.2.0 accepts too**, so with `P` declared as a
+  `type`, a cluster is typed as if it had the fields of a point. This is so in
+  1.2.0 and in 1.3.0+. They are `undefined` at runtime, unless
+  `clusterProperties` adds a field with the same name. Changing it would break
+  existing code, so it waits for the next major version.
 
 ## Engine types (`/engine`)
 

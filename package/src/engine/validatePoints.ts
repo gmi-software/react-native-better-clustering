@@ -1,9 +1,12 @@
-import type { AnyProps, PointFeature } from '../geojson'
+import type { PointCoordinates, PointFeature, PointProps } from '../geojson'
 
 /** Result of {@linkcode partitionValidPoints}. */
-export interface PartitionedPoints<P extends AnyProps> {
+export interface PartitionedPoints<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+> {
   /** Points the native engine can index, in their original relative order. */
-  valid: PointFeature<P>[]
+  valid: PointFeature<P, Coordinates>[]
   /** Indices into the original array whose coordinates were non-finite. */
   invalidIndices: number[]
 }
@@ -19,10 +22,13 @@ export interface PartitionedPoints<P extends AnyProps> {
  *
  * @see {@linkcode warnSkippedPoints}
  */
-export function partitionValidPoints<P extends AnyProps>(
-  points: PointFeature<P>[]
-): PartitionedPoints<P> {
-  const valid: PointFeature<P>[] = []
+export function partitionValidPoints<
+  P extends PointProps,
+  Coordinates extends PointCoordinates,
+>(
+  points: ReadonlyArray<PointFeature<P, Coordinates>>
+): PartitionedPoints<P, Coordinates> {
+  const valid: PointFeature<P, Coordinates>[] = []
   const invalidIndices: number[] = []
 
   for (let i = 0; i < points.length; i++) {

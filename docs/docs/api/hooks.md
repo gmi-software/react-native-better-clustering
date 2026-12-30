@@ -33,7 +33,7 @@ const [clusters, supercluster] = useClusterer(
 
 | Argument | Type | Description |
 |----------|------|-------------|
-| `data` | `PointFeature[]` | GeoJSON points (memoize with `useMemo`) |
+| `data` | `PointFeature[]` | GeoJSON points (memoize with `useMemo`). In 1.3.0+ also a readonly array, and [your own GeoJSON](./types.md#your-own-geojson), such as a `Feature<Point, P>[]` |
 | `mapDimensions` | `{ width, height }` | Map view size in pixels |
 | `region` | `MapRegion` | Current map region |
 | `options` | `UseClustererOptions` | `radius`, `minZoom`, `maxZoom`, `minPoints`, `extent`, `nodeSize`, `clusterProperties`, `viewportTileSize`, `onError` |

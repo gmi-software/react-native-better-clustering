@@ -30,7 +30,7 @@ import type {
   PointFeature,
 } from '../geojson/types'
 import { isClusterFeature } from '../geojson'
-import { Supercluster } from '../engine/Supercluster'
+import { Supercluster } from '../engine/publicSupercluster'
 import {
   DEFAULT_MAX_ZOOM,
   DEFAULT_MIN_ZOOM,
@@ -1258,5 +1258,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 })
+
+/** The `react-native-maps` instance a `ref` on this component holds. */
+type CompatMapView = MapView
 
 export default CompatMapView
