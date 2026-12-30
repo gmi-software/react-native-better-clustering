@@ -8,7 +8,7 @@ sidebar_position: 4
 
 | Requirement | Supported |
 |-------------|-----------|
-| React Native | 0.78+ (New Architecture required) |
+| React Native | 0.78+ (New Architecture required). `react-native-maps` does not build with 0.89 on Android yet, see [Tested versions](#tested-versions) |
 | Map rendering | `react-native-maps` |
 | Expo | Development build (not Expo Go) |
 
@@ -31,6 +31,74 @@ sidebar_position: 4
 - **`react-native-reanimated`**: when it is missing, cluster bubbles render
   without the fade or glide. `react-native-worklets` is Reanimated's own dependency, not
   this library's; install the version your Reanimated asks for.
+
+## Tested versions
+
+We created new apps, installed version 1.2.0 of this library from npm, and made
+Release builds. The Android test with Expo 58 is from 29 December 2026, all
+others are from 28 December 2026. The tools were Xcode 27.2 with the iOS
+Simulator, and JDK 17 for Android.
+
+- **Builds** means that the app compiled. We did not start it.
+- **Runs** means that the app also started and reported clusters. On Android we
+  used an emulator without a real Google Maps key, so we did not see the
+  clusters on a map there.
+
+| React Native | Expo SDK | `react-native-maps` | Nitro | iOS | Android |
+|--------------|----------|---------------------|-------|-----|---------|
+| 0.89.1 | Not used | 1.29.11 | 0.37.2 | Builds | Fails in `react-native-maps` ([#6081](https://github.com/react-native-maps/react-native-maps/issues/6081)) |
+| 0.88.2 | 58 | 1.29.11 | 0.37.2 | Runs | Runs, with [two R8 rules](./setup/installation.md#expo-58-android-release) |
+| 0.85.3 | 56 | 1.27.2 | 0.37.2 | Builds, with static frameworks | Not tested in a new app |
+| 0.81.5 | 54 | 1.20.1 | 0.37.2 | Fails with Xcode 27 ([see below](#known-problems-in-other-packages)) | Builds, without Reanimated |
+| 0.78.3 | Not used | 1.20.1 | 0.32.0 | Builds with Xcode 27 after two changes ([see below](#known-problems-in-other-packages)) | Builds, without Reanimated |
+
+The first row has the newest stable release of each package on 29 December
+2026. The Reanimated versions were 4.9.0 with React Native 0.89.1, 4.3.1 with
+0.85.3, and 4.1.7 on iOS with 0.81.5 and 0.78.3. The Expo 58 app did not have
+Reanimated. A new app with Expo 56 is not tested on Android, but this
+repository's example app uses Expo 56, and CI compiles the library in it for
+both platforms.
+
+Expo SDK 59 is not released yet and we did not test it. Its preview on npm uses
+React Native 0.89.1 and `react-native-maps` 1.29.11. That is the pair that fails
+on Android in the first row, so expect the same error.
+
+### Known problems in other packages
+
+These problems are not in this library, but you can meet them when you install
+it.
+
+- **React Native 0.89 on Android.** `react-native-maps` 1.29.11 does not
+  compile. It calls a deprecated React Native method, and its build treats
+  warnings as errors
+  ([#6081](https://github.com/react-native-maps/react-native-maps/issues/6081)).
+  This library compiles with 0.89. Stay on React Native 0.88 until
+  `react-native-maps` has a fix.
+- **`react-native-maps` 1.20.1 with Xcode 27**, for example on Expo SDK 54. The
+  build stops because the resource bundle of `react-native-maps` targets iOS
+  11, and Xcode 27 needs 15.0 or newer. Set `IPHONEOS_DEPLOYMENT_TARGET` of the
+  pod targets to `15.1`. The usual place is the `post_install` step of your
+  `Podfile`. With this change the native code of our Expo 54 app compiled, but
+  we did not finish that Release build. In an Expo app, `expo prebuild --clean`
+  creates the `Podfile` again and removes your change, so make the change in a
+  [config plugin](https://docs.expo.dev/config-plugins/introduction/).
+- **React Native 0.78 with Xcode 27.** It needs the change above, and one more:
+  its version of the `fmt` library does not compile with the new compiler. Our
+  app compiled after we set `FMT_USE_CONSTEVAL` to `0` in
+  `ios/Pods/fmt/include/fmt/base.h`. The change is lost when CocoaPods
+  installs `fmt` again.
+- **Reanimated 4.1.7 on Android**, with React Native 0.81.5 and 0.78.3. Our
+  Release builds failed while they compiled Reanimated. The Expo 54 app failed
+  in the same way without this library: `libworklets.so` was missing. We do not
+  know the cause, and it may be our setup. Reanimated is [optional](./setup/installation.md#reanimated-optional).
+- **Dynamic frameworks on iOS.** With Expo 56, `use_frameworks!` with dynamic
+  linkage failed in `react-native-maps` 1.27.2 and in Nitro 0.37.2, also without
+  this library. Static linkage works.
+- **A map across the 180° meridian on Android.** `react-native-maps` reports a
+  negative `longitudeDelta` there. If you pass that region back, in the `region`
+  prop or to `animateToRegion`, the map can jump to longitude 0°. To avoid it,
+  add 360 to a negative `longitudeDelta` first. We found this in the code of
+  `react-native-maps` 1.27.2 and 1.29.11, and did not confirm it on a device.
 
 ## Migrate from react-native-map-clustering
 
@@ -57,7 +125,7 @@ region and map size to `useClusterer`. See
 The C++ engine reproduces [supercluster](https://github.com/mapbox/supercluster)'s
 algorithm feature-for-feature. Checked-in fixtures in
 `package/cpp/ClusterEngineCore.test.cpp`, generated from supercluster 8.0.1
-and verified in CI, pin it:
+and verified in CI, pin it (we have not compared the newest version, 9.1.0, yet):
 
 - **Six seeded cases** of 3,000–8,000 points spread over the world (`extent`
   256, 512 and 1024, `minPoints: 2`): at every zoom from `minZoom` to
