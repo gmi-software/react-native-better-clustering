@@ -62,10 +62,12 @@ import {
 } from './helpers'
 import { reanimated, warnFadeUnavailable } from './reanimated'
 import { warnTwoParameterRegionChangeComplete } from './regionChangeComplete'
+import { AUTO_INTERVAL_MS } from './drawCost'
 import { featuresNearView } from './nearView'
 import { renderSpiderClusterMarkers } from './renderSpiderClusterMarkers'
 import { warnUndrawnCluster } from './undrawnCluster'
 import { useFadePresence } from './useFadePresence'
+import { useHoldWhileMoving } from './useHoldWhileMoving'
 import {
   cancelThrottledRegionSync,
   createThrottleRegionSyncState,
@@ -371,12 +373,19 @@ export interface ClusteredMapViewProps extends Omit<
   /** Seed initial map height before `onLayout` measures. @default window height */
   height?: number
   /**
-   * Minimum interval (ms) between cluster recomputations while the map is
-   * moving. `0` recomputes only when the gesture settles.
+   * When the clusters update while the map moves. They always update when it
+   * stops.
    *
-   * @default `100`
+   * - `'auto'` (1.3.0+): at most every 100 ms. The map measures how long the
+   *   device takes to draw new bubbles. When a new cluster level would hold a
+   *   moving map for more than about 100 ms, the clusters keep their level
+   *   until the map stops.
+   * - A number: at most every that many ms, however long drawing takes.
+   * - `0`: only when the map stops.
+   *
+   * @default `'auto'`
    */
-  clusterUpdateIntervalMs?: number
+  clusterUpdateIntervalMs?: number | 'auto'
   /**
    * How far outside the map, in points, cluster bubbles still render. The
    * clusters are found, and reported to {@linkcode onMarkersChange}, for the
@@ -473,7 +482,7 @@ const CompatMapView = forwardRef(function CompatMapView(
     tracksViewChanges = false,
     width,
     height,
-    clusterUpdateIntervalMs = 100,
+    clusterUpdateIntervalMs = 'auto',
     clusterRenderMargin = 100,
     spiralEnabled = true,
     spiderfyMinZoom = 19,
@@ -885,6 +894,39 @@ const CompatMapView = forwardRef(function CompatMapView(
     ]
   )
 
+  // Clusters far outside the map are not rendered (see `clusterRenderMargin`).
+  // Kept as the same array while the clusters it holds stay the same, so a
+  // pan that changes none of them re-renders nothing below.
+  const nearClustersRef = useRef<GeoJSONFeature[]>(clusters)
+  const nearClusters = useMemo(() => {
+    const near = featuresNearView(
+      clusters,
+      currentRegion,
+      mapDimensions,
+      clusterRenderMargin
+    )
+    const previous = nearClustersRef.current
+    return near.length === previous.length &&
+      near.every((feature, index) => feature === previous[index])
+      ? previous
+      : near
+  }, [clusters, currentRegion, mapDimensions, clusterRenderMargin])
+  useEffect(() => {
+    nearClustersRef.current = nearClusters
+  })
+
+  const isAuto = clusterUpdateIntervalMs === 'auto'
+  const shouldHold = useHoldWhileMoving({
+    enabled: isAuto && showsClusters,
+    drawn: nearClusters,
+    zoom: currentZoom,
+    supercluster,
+    mapDimensions,
+    minZoom,
+    maxZoom,
+    clusterRenderMargin,
+  })
+
   const syncCurrentRegion = useCallback((region: Region) => {
     setCurrentRegion(toMapRegion(region))
   }, [])
@@ -915,12 +957,16 @@ const CompatMapView = forwardRef(function CompatMapView(
           region,
           syncCurrentRegion,
           regionThrottleState,
-          { intervalMs: clusterUpdateIntervalMs }
+          isAuto
+            ? { intervalMs: AUTO_INTERVAL_MS, shouldHold }
+            : { intervalMs: clusterUpdateIntervalMs }
         )
       }
       onRegionChange?.(region, details)
     },
     [
+      isAuto,
+      shouldHold,
       clusterUpdateIntervalMs,
       onRegionChange,
       regionThrottleState,
@@ -1031,27 +1077,6 @@ const CompatMapView = forwardRef(function CompatMapView(
     }
     return regionLongitudeDelta / mapDimensions.width
   }, [spiderLeaves, regionLongitudeDelta, mapDimensions.width])
-
-  // Clusters far outside the map are not rendered (see `clusterRenderMargin`).
-  // Kept as the same array while the clusters it holds stay the same, so a
-  // pan that changes none of them re-renders nothing below.
-  const nearClustersRef = useRef<GeoJSONFeature[]>(clusters)
-  const nearClusters = useMemo(() => {
-    const near = featuresNearView(
-      clusters,
-      currentRegion,
-      mapDimensions,
-      clusterRenderMargin
-    )
-    const previous = nearClustersRef.current
-    return near.length === previous.length &&
-      near.every((feature, index) => feature === previous[index])
-      ? previous
-      : near
-  }, [clusters, currentRegion, mapDimensions, clusterRenderMargin])
-  useEffect(() => {
-    nearClustersRef.current = nearClusters
-  })
 
   // What `renderCluster` drew for each cluster in the last commit, `null` when
   // nothing. Set in an effect: React may drop a render it did not commit.
