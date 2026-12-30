@@ -915,10 +915,15 @@ const CompatMapView = forwardRef(function CompatMapView(
     nearClustersRef.current = nearClusters
   })
 
+  // What `renderCluster` drew for each cluster in the last commit, `null` when
+  // nothing. Set in an effect: React may drop a render it did not commit.
+  const drawnClustersRef = useRef<DrawnClusters>(new Map())
+
   const isAuto = clusterUpdateIntervalMs === 'auto'
   const shouldHold = useHoldWhileMoving({
     enabled: isAuto && showsClusters,
     drawn: nearClusters,
+    drawnClustersRef,
     zoom: currentZoom,
     supercluster,
     mapDimensions,
@@ -1078,9 +1083,6 @@ const CompatMapView = forwardRef(function CompatMapView(
     return regionLongitudeDelta / mapDimensions.width
   }, [spiderLeaves, regionLongitudeDelta, mapDimensions.width])
 
-  // What `renderCluster` drew for each cluster in the last commit, `null` when
-  // nothing. Set in an effect: React may drop a render it did not commit.
-  const drawnClustersRef = useRef<DrawnClusters>(new Map())
   // The key each cluster was given while its index was loaded.
   const [clusterKeys] = useState(() => new WeakMap<ClusterFeature, string>())
 

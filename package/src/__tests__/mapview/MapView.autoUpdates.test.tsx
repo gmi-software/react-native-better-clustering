@@ -179,6 +179,60 @@ describe("MapView clusterUpdateIntervalMs 'auto'", () => {
     expect(clusterLabels(container)).toEqual(PAIRS)
   })
 
+  it('counts more views than fit on one screen', async () => {
+    // A radius of 0 clusters nothing, so a level can bring thousands of views.
+    const points = Array.from({ length: 1200 }, (_, i) => ({
+      id: `p${i}`,
+      latitude: CENTER.latitude + (Math.floor(i / 40) - 15) * 0.001,
+      longitude: CENTER.longitude + ((i % 40) - 20) * 0.001,
+    }))
+    const { container } = render(
+      <Map
+        points={points}
+        radius={0}
+        initialRegion={regionAt(CENTER, 16)}
+        markerChildren={<b>pin</b>}
+      />
+    )
+    await flush()
+    const first = renderedMarkerIds(container).length
+    // 0.15 ms per view: 500 of them would fit in the budget, 1,200 do not.
+    await drawFor(34 + first * 0.15)
+    await move(HOME)
+    expect(renderedMarkerIds(container)).toHaveLength(first)
+    await settleRegion(HOME)
+    expect(renderedMarkerIds(container)).toHaveLength(points.length)
+  })
+
+  it('does not take clusters that renderCluster hides for drawn', async () => {
+    const onMarkersChange = jest.fn()
+    render(
+      <Map
+        onMarkersChange={onMarkersChange}
+        renderCluster={({ geometry: { coordinates } }) =>
+          coordinates[0]! > CENTER.longitude ? (
+            <Marker
+              coordinate={{
+                latitude: coordinates[1]!,
+                longitude: coordinates[0]!,
+              }}
+            />
+          ) : null
+        }
+      />
+    )
+    await flush()
+    // Half of the 48 pairs are drawn, at 25 ms each. All 48
+    // would give 12.5 ms, and the 6 clusters of the next level would fit.
+    await drawFor(34 + 24 * 25)
+    onMarkersChange.mockClear()
+
+    await move(OUT)
+    expect(onMarkersChange).not.toHaveBeenCalled()
+    await settleRegion(OUT)
+    expect(onMarkersChange.mock.calls[0]![0]).toHaveLength(6)
+  })
+
   it('learns again: one slow start does not hold the map for good', async () => {
     const { container } = render(<Map />)
     await drawFor(5000)

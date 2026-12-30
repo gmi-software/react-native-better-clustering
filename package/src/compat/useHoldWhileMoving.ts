@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { Marker, type Region } from 'react-native-maps'
 import { GEO_VIEWPORT_TILE_SIZE } from '../engine/defaults'
 import { clusterZoomFromRegion } from '../engine/geometry'
 import type { Supercluster } from '../engine/publicSupercluster'
 import { isClusterFeature } from '../geojson'
-import type { GeoJSONFeature, PointFeature } from '../geojson/types'
+import type {
+  ClusterFeature,
+  GeoJSONFeature,
+  PointFeature,
+} from '../geojson/types'
 import {
   addDrawCostSample,
-  canExceedMotionBudget,
+  drawCostOf,
   exceedsMotionBudget,
   type DrawCostSamples,
 } from './drawCost'
@@ -37,6 +41,8 @@ interface HoldOptions {
   enabled: boolean
   /** The features on the map, the same array while they stay the same. */
   drawn: GeoJSONFeature[]
+  /** What `renderCluster` drew for each cluster, `null` when nothing. */
+  drawnClustersRef: RefObject<ReadonlyMap<ClusterFeature, unknown>>
   /** The cluster zoom of `drawn`. */
   zoom: number
   supercluster: Supercluster
@@ -52,11 +58,14 @@ interface HoldOptions {
  *
  * Only a change of the cluster level can wait, as it replaces most bubbles at
  * once. It does when drawing the new ones would take too long on this device,
- * judged by how long the last ones took.
+ * judged by how long the last ones took. A cluster that `renderCluster` may
+ * hide counts as one to draw: only the render tells, and waiting is the safe
+ * side.
  */
 export function useHoldWhileMoving({
   enabled,
   drawn,
+  drawnClustersRef,
   zoom,
   supercluster,
   mapDimensions,
@@ -83,27 +92,29 @@ export function useHoldWhileMoving({
     if (previous.drawn.size > 0 && previous.zoom === zoom) {
       return
     }
-    let views = 0
-    for (const feature of drawn) {
-      if (!previous.drawn.has(feature) && hasOwnView(feature)) {
-        views++
-      }
-    }
     const start = performance.now()
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        addDrawCostSample(samplesRef.current, views, performance.now() - start)
+        const elapsedMs = performance.now() - start
+        const drawnClusters = drawnClustersRef.current
+        const views = drawn.filter(
+          (feature) =>
+            !previous.drawn.has(feature) &&
+            hasOwnView(feature) &&
+            drawnClusters.get(feature as ClusterFeature) !== null
+        ).length
+        addDrawCostSample(samplesRef.current, views, elapsedMs)
       })
     })
     return () => cancelAnimationFrame(frame)
-  }, [enabled, drawn, zoom])
+  }, [enabled, drawn, drawnClustersRef, zoom])
 
   return useCallback(
     (region: Region) => {
       if (
         !enabled ||
         !supercluster.isLoaded ||
-        !canExceedMotionBudget(samplesRef.current)
+        drawCostOf(samplesRef.current) === 0
       ) {
         return false
       }

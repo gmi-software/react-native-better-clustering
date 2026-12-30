@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   addDrawCostSample,
-  canExceedMotionBudget,
   drawCostOf,
   exceedsMotionBudget,
   type DrawCostSamples,
@@ -11,7 +10,6 @@ import {
 describe('draw cost', () => {
   it('holds nothing before the first sample', () => {
     expect(exceedsMotionBudget([], 10_000)).toBe(false)
-    expect(canExceedMotionBudget([])).toBe(false)
   })
 
   it('counts what drawing took on top of the two frames it waits for', () => {
@@ -26,7 +24,7 @@ describe('draw cost', () => {
     const samples: DrawCostSamples = []
     addDrawCostSample(samples, 100, 20)
     expect(drawCostOf(samples)).toBe(0)
-    expect(canExceedMotionBudget(samples)).toBe(false)
+    expect(exceedsMotionBudget(samples, 10_000)).toBe(false)
   })
 
   it('ignores a sample of too few views', () => {

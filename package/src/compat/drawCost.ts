@@ -15,9 +15,6 @@ const KEPT_SAMPLES = 3
 /** The two frames a sample waits for, which pass even when nothing is drawn. */
 const TWO_FRAMES_MS = 34
 
-/** More views than a screen has room for. */
-const MOST_VIEWS = 500
-
 /**
  * What drawing one new marker view costs on this device, in ms: the last few
  * samples, oldest first.
@@ -54,9 +51,4 @@ export function exceedsMotionBudget(
   views: number
 ): boolean {
   return drawCostOf(samples) * views > MOTION_BUDGET_MS
-}
-
-/** Whether any change of the cluster level could be: when not, don't count. */
-export function canExceedMotionBudget(samples: DrawCostSamples): boolean {
-  return exceedsMotionBudget(samples, MOST_VIEWS)
 }
