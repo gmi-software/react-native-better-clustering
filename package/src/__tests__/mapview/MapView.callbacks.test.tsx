@@ -8,7 +8,15 @@ import {
   spyOn,
 } from 'bun:test'
 import { act, render } from '@testing-library/react'
-import React, { createRef, type MutableRefObject } from 'react'
+import { createRequire } from 'node:module'
+import React, {
+  Activity,
+  createRef,
+  StrictMode,
+  useLayoutEffect,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react'
 import type NativeMapView from 'react-native-maps'
 import type { Region } from 'react-native-maps'
 
@@ -25,8 +33,11 @@ import {
 import {
   Marker,
   clusterLabels,
+  fakeClusterEngineBuilds,
   fakeClusterEngineStats,
   flush,
+  harnessControls,
+  landHeldBuild,
   layoutAnimationCalls,
   mapState,
   regionAt,
@@ -131,6 +142,235 @@ describe('MapView callbacks', () => {
 
     expect(onMapReady).toHaveBeenCalledTimes(1)
     expect(onRegionChange).toHaveBeenCalledWith(moving, { isGesture: true })
+  })
+})
+
+describe('MapView onRegionChangeComplete', () => {
+  const HOME = regionAt(CENTER, CITY_ZOOM)
+  // Zoomed onto GROUP: its five points are visible individually.
+  const CLOSE = regionAt(GROUP_CENTER, 20)
+  const HOME_COUNT = 4
+  const CLOSE_COUNT = 5
+
+  let calls: Array<{ region: Region; count: number }> = []
+  const onRegionChangeComplete: MapViewProps['onRegionChangeComplete'] = (
+    region,
+    _details,
+    markers
+  ) => {
+    calls.push({ region, count: markers?.length ?? -1 })
+  }
+  const settle = (region: Region) =>
+    mapState.props?.onRegionChangeComplete?.(region, { isGesture: true })
+
+  beforeEach(() => {
+    calls = []
+  })
+
+  it('is called once per settle, also under StrictMode and on the same region', async () => {
+    render(
+      <StrictMode>
+        <Map onRegionChangeComplete={onRegionChangeComplete} />
+      </StrictMode>
+    )
+    await flush()
+    await settleRegion(CLOSE)
+    await settleRegion(CLOSE)
+
+    expect(calls).toEqual([
+      { region: CLOSE, count: CLOSE_COUNT },
+      { region: CLOSE, count: CLOSE_COUNT },
+    ])
+  })
+
+  it('reports two settles that React renders together, in order', async () => {
+    render(<Map onRegionChangeComplete={onRegionChangeComplete} />)
+    await flush()
+    act(() => {
+      settle(HOME)
+      settle(CLOSE)
+    })
+    await flush()
+
+    expect(calls).toEqual([
+      { region: HOME, count: HOME_COUNT },
+      { region: CLOSE, count: CLOSE_COUNT },
+    ])
+  })
+
+  /**
+   * Runs `schedule` once, while React renders or commits an in-motion update
+   * to one cluster of all eight points. On the real scheduler: `act` runs
+   * passive effects with their commit, which hides this ordering.
+   */
+  async function settleDuringMotionUpdate(
+    phase: 'render' | 'commit',
+    schedule: (settleClose: () => void) => void
+  ) {
+    let armed = false
+    const fire = (current: typeof phase) => {
+      if (armed && current === phase) {
+        armed = false
+        schedule(() => settle(CLOSE))
+      }
+    }
+    function Probe({ children }: { children: ReactNode }) {
+      fire('render')
+      useLayoutEffect(() => fire('commit'))
+      return children
+    }
+    const { container } = render(
+      <Map
+        onRegionChangeComplete={onRegionChangeComplete}
+        clusterUpdateIntervalMs={1}
+        renderCluster={(cluster) => (
+          <Probe>
+            <Marker coordinate={CENTER}>
+              {cluster.properties.point_count}
+            </Marker>
+          </Probe>
+        )}
+      />
+    )
+    await flush()
+
+    const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    environment.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      armed = true
+      mapState.props?.onRegionChange?.(regionAt(CENTER, 9), {
+        isGesture: true,
+      })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    } finally {
+      environment.IS_REACT_ACT_ENVIRONMENT = true
+    }
+    expect(armed).toBe(false)
+    expect(renderedMarkerIds(container)).toEqual(['g0', 'g1', 'g2', 'g3', 'g4'])
+  }
+
+  it('passes the clusters of a region that settles as an in-motion update commits', async () => {
+    await settleDuringMotionUpdate('commit', (settleClose) => settleClose())
+
+    expect(calls).toEqual([{ region: CLOSE, count: CLOSE_COUNT }])
+  })
+
+  it('passes the clusters of a region that settles while an in-motion update renders', async () => {
+    // How React Native delivers it: a task queued during the render runs before
+    // the passive effects, which are queued at its commit. The scheduler of
+    // react-dom itself, so both tasks share one queue.
+    const scheduler = createRequire(require.resolve('react-dom/package.json'))(
+      'scheduler'
+    ) as {
+      unstable_NormalPriority: number
+      unstable_scheduleCallback: (priority: number, task: () => void) => void
+    }
+    await settleDuringMotionUpdate('render', (settleClose) =>
+      scheduler.unstable_scheduleCallback(
+        scheduler.unstable_NormalPriority,
+        settleClose
+      )
+    )
+
+    expect(calls).toEqual([{ region: CLOSE, count: CLOSE_COUNT }])
+  })
+
+  it('waits for the first index', async () => {
+    fakeClusterEngineBuilds.hold = true
+    render(<Map onRegionChangeComplete={onRegionChangeComplete} />)
+    // react-native-maps reports the initial region once the map has loaded.
+    await settleRegion(HOME)
+    expect(calls).toEqual([])
+
+    await landHeldBuild()
+    await flush()
+    expect(calls).toEqual([{ region: HOME, count: HOME_COUNT }])
+  })
+
+  it('passes the clusters of its own region when the map has moved on by then', async () => {
+    fakeClusterEngineBuilds.hold = true
+    render(
+      <Map
+        onRegionChangeComplete={onRegionChangeComplete}
+        clusterUpdateIntervalMs={1}
+      />
+    )
+    await settleRegion(HOME)
+    act(() => {
+      mapState.props?.onRegionChange?.(CLOSE, { isGesture: true })
+    })
+    await flush()
+
+    await landHeldBuild()
+    await flush()
+    expect(calls).toEqual([{ region: HOME, count: HOME_COUNT }])
+  })
+
+  it('does not wait for a rebuild', async () => {
+    const { rerender } = render(
+      <Map onRegionChangeComplete={onRegionChangeComplete} />
+    )
+    await flush()
+    fakeClusterEngineBuilds.hold = true
+    rerender(
+      <Map
+        points={[...GROUP, ...SINGLES].map((point) => ({
+          ...point,
+          longitude: point.longitude + 0.0001,
+        }))}
+        onRegionChangeComplete={onRegionChangeComplete}
+      />
+    )
+    await settleRegion(CLOSE)
+    expect(calls).toEqual([{ region: CLOSE, count: CLOSE_COUNT }])
+
+    await landHeldBuild()
+    await flush()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('is not called again when a hidden map shows', async () => {
+    const screen = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Map onRegionChangeComplete={onRegionChangeComplete} />
+      </Activity>
+    )
+    const { rerender } = render(screen('visible'))
+    await flush()
+    await settleRegion(CLOSE)
+    rerender(screen('hidden'))
+    await flush()
+    rerender(screen('visible'))
+    await flush()
+
+    expect(calls).toHaveLength(1)
+  })
+
+  it.each([
+    ['there are no markers', { points: [] }],
+    ['clustering is off', { clusteringEnabled: false }],
+  ])('is called when %s', async (_case, props) => {
+    render(<Map onRegionChangeComplete={onRegionChangeComplete} {...props} />)
+    await settleRegion(CLOSE)
+
+    expect(calls).toEqual([{ region: CLOSE, count: 0 }])
+  })
+
+  it('is called when the first index fails to build', async () => {
+    harnessControls.createHybridObjectError = new Error('no native module')
+    const onError = jest.fn()
+    render(
+      <Map onRegionChangeComplete={onRegionChangeComplete} onError={onError} />
+    )
+    // Before the failure, and after it.
+    await settleRegion(HOME)
+    await settleRegion(CLOSE)
+
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(calls).toEqual([
+      { region: HOME, count: 0 },
+      { region: CLOSE, count: 0 },
+    ])
   })
 })
 

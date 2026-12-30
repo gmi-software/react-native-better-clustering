@@ -390,6 +390,16 @@ export interface ClusteredMapViewProps extends Omit<
   clusterRenderMargin?: number
 }
 
+/** A region change that settled, as react-native-maps reported it. */
+interface Settle {
+  region: Region
+  details: Details
+  /** What `currentRegion` was set to for it. */
+  mapRegion: MapRegion
+}
+
+const NO_SETTLES: Settle[] = []
+
 /** Data retained per default cluster bubble so it can be cross-faded out. */
 interface ClusterBubbleData {
   feature: ClusterFeature
@@ -479,10 +489,12 @@ const CompatMapView = forwardRef(function CompatMapView(
   ref: Ref<MapView>
 ) {
   const mapRef = useRef<MapView | null>(null)
-  const pendingRegionChangeRef = useRef<{
-    region: Region
-    details: Details
-  } | null>(null)
+  // Settles that `onRegionChangeComplete` is still to be called for. State, set
+  // together with `currentRegion`, so the render that has a settle has its
+  // clusters too. A ref could be read by the effects of an earlier render,
+  // which run after the event when it arrives during that render.
+  const [settles, setSettles] = useState<Settle[]>(NO_SETTLES)
+  const [reportedSettles] = useState(() => new WeakSet<Settle>())
   // `true` between the first `onRegionChange` and `onRegionChangeComplete` of a
   // gesture. While moving, removed bubbles only linger briefly (see
   // `bubbleExitMs`) so a continuous zoom does not stack multiple bubble
@@ -559,6 +571,19 @@ const CompatMapView = forwardRef(function CompatMapView(
     onMapReady?.()
   }, [onMapReady])
 
+  // Whether a build failed and `onError` got the error. Without `onError` the
+  // map throws it instead.
+  const [hasBuildFailed, setHasBuildFailed] = useState(false)
+  const handleBuildError = useMemo(
+    () =>
+      onError &&
+      ((error: Error) => {
+        setHasBuildFailed(true)
+        onError(error)
+      }),
+    [onError]
+  )
+
   const clustererOptions = useMemo<ClusterIndexOptions>(
     () => ({
       radius,
@@ -574,9 +599,9 @@ const CompatMapView = forwardRef(function CompatMapView(
       // Past maxZoom, markers that share a location would turn into a stack
       // of markers; spiderfy spreads their cluster out instead.
       stopAtMaxZoom: true,
-      onError,
+      onError: handleBuildError,
     }),
-    [radius, maxZoom, minZoom, minPoints, extent, nodeSize, onError]
+    [radius, maxZoom, minZoom, minPoints, extent, nodeSize, handleBuildError]
   )
 
   const { clusters, supercluster, isCurrent } = useClusterIndex(
@@ -864,28 +889,59 @@ const CompatMapView = forwardRef(function CompatMapView(
       isMapMovingRef.current = false
       setIsMapMoving(false)
       isFlyingToClusterRef.current = false
-      flushThrottledRegionSync(region, syncCurrentRegion, regionThrottleState)
+      const mapRegion = toMapRegion(region)
+      flushThrottledRegionSync(
+        region,
+        () => setCurrentRegion(mapRegion),
+        regionThrottleState
+      )
 
       // Defer notifying the consumer until `clusters` is recomputed for the
       // settled region, so we reuse that single computation instead of querying
       // the engine a second time here (the old inline `deriveVisibleMapFeatures`
       // ran a full clustering query on the JS thread at gesture end, even when
       // no `onRegionChangeComplete` callback was provided).
-      pendingRegionChangeRef.current = { region, details }
+      const settle = { region, details, mapRegion }
+      setSettles((previous) => [
+        ...previous.filter((earlier) => !reportedSettles.has(earlier)),
+        settle,
+      ])
     },
-    [regionThrottleState, syncCurrentRegion]
+    [regionThrottleState, reportedSettles]
   )
 
-  // `currentRegion` is a fresh object on every settle, so this runs once per
-  // region change and forwards the already-computed `clusters` to the consumer.
+  // Forwards the already-computed `clusters`. A settle from before the first
+  // index waits for it, unless that index failed to build. The map may have
+  // moved on by then, or React rendered a later settle together with it: only
+  // then is the engine asked again, for the region of this settle.
   useEffect(() => {
-    const pending = pendingRegionChangeRef.current
-    if (pending == null) {
+    if (!supercluster.isLoaded && !hasBuildFailed) {
       return
     }
-    pendingRegionChangeRef.current = null
-    onRegionChangeCompleteRef.current(pending.region, pending.details, clusters)
-  }, [currentRegion, clusters])
+    for (const settle of settles) {
+      if (!reportedSettles.has(settle)) {
+        reportedSettles.add(settle)
+        onRegionChangeCompleteRef.current(
+          settle.region,
+          settle.details,
+          settle.mapRegion === currentRegion || !supercluster.isLoaded
+            ? clusters
+            : supercluster.getClustersFromRegionUpToMaxZoom(
+                settle.mapRegion,
+                mapDimensions
+              )
+        )
+      }
+    }
+  }, [
+    settles,
+    reportedSettles,
+    clusters,
+    currentRegion,
+    mapDimensions,
+    supercluster,
+    hasBuildFailed,
+  ])
 
   // Leaves of the clusters that spiderfy. `clusters` keeps its identity across
   // pans and equal re-renders, so those never query the engine again; stale
