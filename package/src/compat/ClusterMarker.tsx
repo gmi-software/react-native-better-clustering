@@ -314,10 +314,12 @@ function ClusterMarker({
 
   // The bubble keeps its native marker while its cluster splits, merges or
   // changes colour, but with `tracksViewChanges` off Google Maps keeps showing
-  // the bitmap it took first, so ask for a new one when the look changes.
+  // the bitmap it took first, so ask for a new one when the look changes. And
+  // once it mounts: Android takes that first bitmap before the views have their
+  // layout, without the white ring and with the halo off to one side and cut.
   const markerRef = useRef<MapMarker>(null)
   const appearance = `${points}|${clusterColor}|${clusterTextColor}|${clusterFontFamily ?? ''}`
-  const drawnAppearance = useRef(appearance)
+  const drawnAppearance = useRef<string | null>(null)
   useEffect(() => {
     if (drawnAppearance.current === appearance) {
       return

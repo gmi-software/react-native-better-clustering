@@ -269,12 +269,25 @@ describe('ClusterMarker redraw', () => {
     redraw.mockClear()
   })
 
+  it('redraws a bubble once it mounts', () => {
+    render(<ClusterMarker {...baseProps()} />)
+
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
+  it('redraws a fading bubble once it mounts', () => {
+    render(<ClusterMarker {...baseProps({ fadeInDuration: 250 })} />)
+
+    expect(markerProps.at(-1)).toHaveProperty('animatedProps')
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
   it('redraws a mounted bubble when its count or colour changes', () => {
     const onPress = jest.fn()
     const { rerender } = render(
       <ClusterMarker {...baseProps({ onPress, feature: withCount(12) })} />
     )
-    expect(redraw).not.toHaveBeenCalled()
+    redraw.mockClear()
 
     rerender(
       <ClusterMarker {...baseProps({ onPress, feature: withCount(7) })} />
@@ -300,6 +313,7 @@ describe('ClusterMarker redraw', () => {
         {...baseProps({ onPress, fadeInDuration: 250, feature: withCount(12) })}
       />
     )
+    redraw.mockClear()
 
     rerender(
       <ClusterMarker
@@ -314,6 +328,7 @@ describe('ClusterMarker redraw', () => {
   it('does not redraw when only the position changes', () => {
     const onPress = jest.fn()
     const { rerender } = render(<ClusterMarker {...baseProps({ onPress })} />)
+    redraw.mockClear()
 
     rerender(
       <ClusterMarker

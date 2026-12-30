@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { Marker } from 'react-native-maps'
+import { Marker, type MapMarker } from 'react-native-maps'
 import MapView, {
   type RenderClusterProps,
 } from 'react-native-better-clustering'
@@ -47,27 +47,42 @@ function CustomClusterStatus() {
   )
 }
 
-/**
- * Defined outside the component: `MapView` re-renders every cluster when the
- * renderer's identity changes.
- */
-function renderCluster({
+function CustomCluster({
   geometry,
   properties,
   onPress,
   tracksViewChanges,
 }: RenderClusterProps) {
   const [longitude, latitude] = geometry.coordinates
+  const label = properties.point_count_abbreviated
+
+  // With `tracksViewChanges` off, Google Maps keeps the first image of a
+  // marker. On Android it takes that image before the bubble has its layout,
+  // without the label, so ask for a new one after the mount too.
+  const marker = useRef<MapMarker>(null)
+  useEffect(() => {
+    marker.current?.redraw()
+  }, [label])
+
   return (
     <Marker
+      ref={marker}
       coordinate={{ latitude, longitude }}
       onPress={onPress}
       tracksViewChanges={tracksViewChanges}
     >
-      <CustomBubble label={properties.point_count_abbreviated} />
+      <CustomBubble label={label} />
     </Marker>
   )
 }
+
+/**
+ * Defined outside the component: `MapView` re-renders every cluster when the
+ * renderer's identity changes.
+ */
+const renderCluster = (cluster: RenderClusterProps) => (
+  <CustomCluster {...cluster} />
+)
 
 /** Clusters drawn by the app through `renderCluster`, pressable as usual. */
 export function CustomClusterScreen() {

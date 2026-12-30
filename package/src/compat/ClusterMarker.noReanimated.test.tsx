@@ -88,9 +88,10 @@ describe('ClusterMarker without Reanimated', () => {
     const { rerender } = render(
       <ClusterMarker {...props} feature={withCount(12)} />
     )
+    expect(redraw).toHaveBeenCalledTimes(1)
 
     rerender(<ClusterMarker {...props} feature={withCount(7)} />)
 
-    expect(redraw).toHaveBeenCalledTimes(1)
+    expect(redraw).toHaveBeenCalledTimes(2)
   })
 })
