@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Compatibility | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Compatibility | React Native Better Clustering"><meta data-rh="true" name="description" content="| Requirement | Supported |"><meta data-rh="true" property="og:description" content="| Requirement | Supported |"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/compatibility" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Compatibility","item":"https://gmi-software.github.io/react-native-better-clustering/docs/compatibility"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.5d98aaef.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.360ad746.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.f2320fba.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.95768f29.js" defer="defer"></script>
 </head>
 <body>
@@ -46,6 +46,12 @@ clusters on a map there.</li>
 Reanimated. A new app with Expo 56 is not tested on Android, but this
 repository&#x27;s example app uses Expo 56, and CI compiles the library in it for
 both platforms.</p>
+<p>On 30 December 2026 we also ran the end-to-end tests of the example app with the
+code of version 1.3.0 and Expo 58: React Native 0.88.2, <code>react-native-maps</code>
+1.29.11, Nitro 0.37.2 and Reanimated 4.7.1. All 19 pass in Release builds on the
+iOS Simulator with Apple Maps, and on a phone with Android 13, Google Maps and
+the two R8 rules. On the phone we also checked that the clusters look right on
+the map.</p>
 <p>Expo SDK 59 is not released yet and we did not test it. Its preview on npm uses
 React Native 0.89.1 and <code>react-native-maps</code> 1.29.11. That is the pair that fails
 on Android in the first row, so expect the same error.</p>
