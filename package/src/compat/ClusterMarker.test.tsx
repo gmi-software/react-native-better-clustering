@@ -483,6 +483,28 @@ describe('ClusterMarker count', () => {
   })
 })
 
+describe('ClusterMarker anchor', () => {
+  beforeEach(() => {
+    markerProps.length = 0
+  })
+
+  // Google Maps stands a marker's view on its coordinate unless it is told
+  // otherwise: the bubble was drawn half its height above its cluster.
+  it('puts the middle of a plain bubble on its coordinate', () => {
+    render(<ClusterMarker {...baseProps()} />)
+
+    expect(markerProps.at(-1)).not.toHaveProperty('animatedProps')
+    expect(markerProps.at(-1)?.anchor).toEqual({ x: 0.5, y: 0.5 })
+  })
+
+  it('puts the middle of a fading bubble there too', () => {
+    render(<ClusterMarker {...baseProps({ fadeInDuration: 250 })} />)
+
+    expect(markerProps.at(-1)).toHaveProperty('animatedProps')
+    expect(markerProps.at(-1)?.anchor).toEqual({ x: 0.5, y: 0.5 })
+  })
+})
+
 describe('ClusterMarker accessibility', () => {
   beforeEach(() => {
     markerProps.length = 0

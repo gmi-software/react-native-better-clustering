@@ -283,6 +283,7 @@ function ClusterBubble(cluster: RenderClusterProps) {
   return (
     <Marker
       ref={marker}
+      anchor={{ x: 0.5, y: 0.5 }}
       coordinate={{ latitude, longitude }}
       onPress={cluster.onPress}
       tracksViewChanges={cluster.tracksViewChanges}
@@ -307,6 +308,12 @@ Keep the call to `redraw()`. With `tracksViewChanges` off, the default, Google
 Maps keeps the first image of a marker. On Android, react-native-maps takes that
 image before the bubble has its layout, so without `redraw()` a new bubble can
 miss its text or be cut off.
+
+Keep the `anchor` too. Without it Google Maps stands a marker's view on its
+coordinate, so the bubble is drawn half its height above its cluster, on Android
+and on iOS with `provider="google"`. Apple Maps centres the view and ignores the
+prop. The default bubble sets the same anchor (1.3.0+; up to 1.2.0 it stood on
+the coordinate with Google Maps).
 
 Return `null` to hide a cluster (1.3.0+; 1.2.0 throws). Its markers stay hidden
 too, until the cluster splits or [spiderfies](#markers-at-the-same-location).
@@ -374,6 +381,7 @@ function ShopCluster(cluster: RenderClusterProps) {
   return (
     <Marker
       ref={marker}
+      anchor={{ x: 0.5, y: 0.5 }}
       coordinate={{ latitude, longitude }}
       onPress={cluster.onPress}
       tracksViewChanges={cluster.tracksViewChanges}

@@ -14,6 +14,13 @@ import { reanimated, type Reanimated } from './reanimated'
 const BUBBLE_BORDER_WIDTH = 2.5
 const HALO_SCALE = 1.18
 const SHADOW_PADDING = 6
+/**
+ * The middle of the bubble goes on the cluster's coordinate. Without an
+ * anchor, Google Maps stands a marker's view on its coordinate, so the bubble
+ * was drawn half its height above its place on Android, and on iOS with
+ * `provider="google"`. Apple Maps centres a view and ignores the prop.
+ */
+const BUBBLE_ANCHOR = { x: 0.5, y: 0.5 }
 
 /**
  * How far the system text size may enlarge a count of one or two characters.
@@ -333,6 +340,7 @@ function ClusterMarker({
 
   const markerProps = {
     coordinate: { latitude, longitude },
+    anchor: BUBBLE_ANCHOR,
     onPress: exiting ? undefined : () => onPress(feature),
     tracksViewChanges,
     accessibilityLabel: accessibilityLabel ?? `Cluster of ${points} markers`,
