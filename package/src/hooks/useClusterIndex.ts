@@ -146,6 +146,9 @@ function withQueriedPoints<
  * - Reports a failed build to `options.onError`, or throws it during render
  *   when there is none. Builds that newer data overtook, or that settle after
  *   unmount, stay silent.
+ * - Hidden by `<Activity>`, it destroys the engine. Shown again, it keeps the
+ *   last clusters until a new one has loaded. A build that was hidden while it
+ *   ran and then fails is started once more, and only then reported.
  *
  * @param isSameFeature - Extra equality a caller needs to share an index, on
  *   top of coordinates and `clusterProperties` inputs.
@@ -257,6 +260,8 @@ export function useClusterIndex<
   // so what they need to know about later renders lives in refs.
   const mountedRef = useRef(false)
   const buildingRef = useRef(false)
+  /** Whether this was hidden, and its engine destroyed, during that build. */
+  const hiddenDuringBuildRef = useRef(false)
   /** The inputs of the build started last. */
   const startedKeyRef = useRef<string | null>(null)
   /** The newest inputs, which a settling build compares its own against. */
@@ -275,7 +280,9 @@ export function useClusterIndex<
       mountedRef.current = false
       // Unmounted or hidden: the `active` cleanup destroys the active engine,
       // so build again if this shows again, unless a running build lands then.
-      if (!buildingRef.current) {
+      if (buildingRef.current) {
+        hiddenDuringBuildRef.current = true
+      } else {
         startedKeyRef.current = null
       }
     }
@@ -290,6 +297,7 @@ export function useClusterIndex<
     }
     startedKeyRef.current = buildKey
     buildingRef.current = true
+    hiddenDuringBuildRef.current = false
     const next = new Supercluster<P, C, Coordinates>({
       radius,
       minZoom,
@@ -333,6 +341,13 @@ export function useClusterIndex<
           return
         }
         if (latestKeyRef.current !== buildKey) {
+          setSettledBuilds((count) => count + 1)
+          return
+        }
+        // Hidden and shown again meanwhile: no index is left to keep serving
+        // queries, so build once more. That build reports its own failure.
+        if (hiddenDuringBuildRef.current) {
+          startedKeyRef.current = null
           setSettledBuilds((count) => count + 1)
           return
         }
@@ -387,9 +402,10 @@ export function useClusterIndex<
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region
   const { width, height } = mapDimensions
 
-  const raw = useMemo<Features<P, C, Coordinates>>(() => {
+  // `null` without a loaded engine.
+  const queried = useMemo<Features<P, C, Coordinates> | null>(() => {
     if (supercluster == null || !supercluster.isLoaded) {
-      return NO_FEATURES
+      return null
     }
 
     const visibleRegion = { latitude, longitude, latitudeDelta, longitudeDelta }
@@ -412,11 +428,14 @@ export function useClusterIndex<
 
   const [stable, setStable] = useState<StableClusters<P, C, Coordinates>>(
     () => ({
-      raw,
+      raw: queried ?? NO_FEATURES,
       supercluster,
-      clusters: raw,
+      clusters: queried ?? NO_FEATURES,
     })
   )
+  // Hidden (`<Activity>`) and shown again: the engine is destroyed, and the
+  // last clusters stay, whatever the region, until the next one has loaded.
+  const raw = queried ?? stable.raw
   let clusters = stable.clusters
   if (raw !== stable.raw) {
     clusters =

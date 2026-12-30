@@ -1005,6 +1005,8 @@ const CompatMapView = forwardRef(function CompatMapView(
   // What `renderCluster` drew for each cluster in the last commit, `null` when
   // nothing. Set in an effect: React may drop a render it did not commit.
   const drawnClustersRef = useRef<DrawnClusters>(new Map())
+  // The key each cluster was given while its index was loaded.
+  const [clusterKeys] = useState(() => new WeakMap<ClusterFeature, string>())
 
   // Split rendering: everything except the default cluster bubbles is rendered
   // immediately, while the default bubbles go through `useFadePresence` so a
@@ -1041,12 +1043,22 @@ const CompatMapView = forwardRef(function CompatMapView(
     // Until a props-only change swaps in the newest features, the leaf is the
     // previous object, whose child index is the same by construction. With no
     // element for the leaf (mid-rebuild), it falls back to the engine id.
+    // A map that was hidden and shows again cannot read the leaf until its new
+    // index has loaded: another key would replace every bubble, and that index
+    // would replace them back.
     const clusterKeyOf = (cluster: ClusterFeature): string => {
+      const known = supercluster.isLoaded ? null : clusterKeys.get(cluster)
+      if (known != null) {
+        return known
+      }
       const minLeaf = supercluster.getClusterMinLeaf(cluster)
       const element = minLeaf == null ? null : markerFor(minLeaf)
-      return React.isValidElement(element) && element.key != null
-        ? `cluster:${element.key}`
-        : `cluster-${cluster.id}`
+      const key =
+        React.isValidElement(element) && element.key != null
+          ? `cluster:${element.key}`
+          : `cluster-${cluster.id}`
+      clusterKeys.set(cluster, key)
+      return key
     }
 
     // Runs only when `renderCluster` calls its `getLeaves`. A change of props
@@ -1187,6 +1199,7 @@ const CompatMapView = forwardRef(function CompatMapView(
     spiderLeaves,
     spiderLongitudePerPoint,
     spiderLineColor,
+    clusterKeys,
   ])
 
   const {
