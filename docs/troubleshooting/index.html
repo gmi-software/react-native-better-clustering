@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Troubleshooting | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/troubleshooting"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Troubleshooting | React Native Better Clustering"><meta data-rh="true" name="description" content="The map is blank on Android"><meta data-rh="true" property="og:description" content="The map is blank on Android"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/troubleshooting"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/troubleshooting" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/troubleshooting" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Troubleshooting","item":"https://gmi-software.github.io/react-native-better-clustering/docs/troubleshooting"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.5d98aaef.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.ec37aadf.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.f9950e07.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.cdf438bb.js" defer="defer"></script>
 </head>
 <body>
@@ -63,9 +63,9 @@ version it runs.</li>
 <p>With Android Gradle Plugin 9, the Android build fails with an error about the
 Kotlin Gradle plugin (<code>Cannot add extension with name &#x27;kotlin&#x27;</code>), or about
 <code>libraryVariants</code> / <code>applicationVariants</code>, once an app turns on AGP 9&#x27;s
-built-in Kotlin or its new DSL. The React Native 0.87 and 0.88 app templates
-and <code>react-native-nitro-modules</code> (0.37.1 and earlier) still apply the Kotlin
-plugin themselves, so keep the opt-outs those templates set in
+built-in Kotlin or its new DSL. The React Native 0.87, 0.88 and 0.89 app
+templates and <code>react-native-nitro-modules</code> (0.37.2 and earlier) still apply the
+Kotlin plugin themselves, so keep the opt-outs those templates set in
 <code>android/gradle.properties</code>:</p>
 <div class="language-properties codeBlockContainer_dE70 theme-code-block" style="--prism-color:#F8F8F2;--prism-background-color:#282A36"><div class="codeBlockContent_IiD5"><pre tabindex="0" class="prism-code language-properties codeBlock_TWB4 thin-scrollbar" style="color:#F8F8F2;background-color:#282A36"><code class="codeBlockLines_bYWo"><div class="token-line" style="color:#F8F8F2"><span class="token plain">android.builtInKotlin=false</span><br></div><div class="token-line" style="color:#F8F8F2"><span class="token plain">android.newDsl=false</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_QDus" id="the-native-clusterengine-module-is-not-available">The native ClusterEngine module is not available<a href="#the-native-clusterengine-module-is-not-available" class="hash-link" aria-label="Direct link to The native ClusterEngine module is not available" title="Direct link to The native ClusterEngine module is not available" translate="no">​</a></h2>
