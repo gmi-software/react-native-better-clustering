@@ -202,8 +202,11 @@ import type {
 | `minPoints` | `2` | Min points to form a cluster |
 | `extent` | `512` | Tile extent used for projection math (see [note](#radius-and-extent)) |
 | `nodeSize` | `64` | KD-tree leaf size |
-| `clusterProperties` | `[]` | Numeric point properties to aggregate into each cluster: `{ source, key?, reduce }`, where `reduce` is `'sum'`, `'min'` or `'max'`. supercluster's `map` and `reduce` functions are not supported |
+| `clusterProperties` | `[]` | Numeric point properties to aggregate into each cluster: `{ source, key?, reduce }`, where `reduce` is `'sum'`, `'min'` or `'max'`. supercluster's `map` and `reduce` functions are not supported. A value with the name of a built-in field, such as `point_count`, is left out (1.3.0+; in 1.2.0 it replaces that field) |
 | `viewportTileSize` | `extent` | Tile size used to pick a zoom from a map region (see [note](#viewport-tile-size)) |
+
+An option set to `undefined` takes its default. In 1.2.0,
+`new Supercluster({ radius: undefined })` throws when it loads points.
 
 #### Valid values
 
