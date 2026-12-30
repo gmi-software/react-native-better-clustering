@@ -1146,6 +1146,74 @@ static ClusterEngineConfig expansionConfig() {
   return config;
 }
 
+// Points past the clamp all lie on its line, and the centroid of a cluster of
+// them can round to just beyond it. A box that reaches the clamp still has it,
+// as in supercluster.
+static void testWorldQueriesReturnClustersAtTheClamp() {
+  for (const double latitude : {-90.0, -CLAMP_MAX_LATITUDE, CLAMP_MAX_LATITUDE, 90.0}) {
+    for (const int32_t extent : {512, 1000, 333, 7}) {
+      for (int32_t count = 101; count <= 200; count++) {
+        ClusterEngineConfig config = expansionConfig();
+        config.extent = extent;
+        config.radius = 40.0 / 512.0 * extent;
+        ClusterEngineCore engine;
+        engine.setOptions(config);
+
+        std::vector<int32_t> ids(static_cast<size_t>(count));
+        std::iota(ids.begin(), ids.end(), 0);
+        const std::vector<double> lats(ids.size(), latitude);
+        std::vector<double> lngs;
+        for (const int32_t id : ids) lngs.push_back(-180.0 + std::fmod(id * 89.3, 360.0));
+        engine.setPoints(ids.data(), lats.data(), lngs.data(), ids.size());
+        engine.build();
+
+        for (int32_t z = config.minZoom; z <= config.maxZoom + 1; z++) {
+          for (const double edge : {90.0, CLAMP_MAX_LATITUDE}) {
+            int32_t total = 0;
+            for (const auto& node : engine.getClusters({edge, -edge, 180.0, -180.0, static_cast<double>(z)})) {
+              total += node.count;
+            }
+            assert(total == count);
+          }
+        }
+
+        // A box that stops short of the clamp still leaves the points out.
+        assert(engine.getClusters(worldAt(config.maxZoom + 1)).empty());
+      }
+    }
+  }
+}
+
+static void testChangedExtentReprojectsTheLoadedPoints() {
+  const std::vector<int32_t> ids = {0, 1, 2};
+  const std::vector<double> lats = {52.23, 52.2301, -33.87};
+  const std::vector<double> lngs = {21.01, 21.0101, 151.21};
+  ClusterEngineConfig config = expansionConfig();
+
+  ClusterEngineCore changed;
+  changed.setOptions(config);
+  changed.setPoints(ids.data(), lats.data(), lngs.data(), ids.size());
+  changed.build();
+  config.extent = 1024;
+  changed.setOptions(config);
+  changed.build();
+
+  ClusterEngineCore fresh;
+  fresh.setOptions(config);
+  fresh.setPoints(ids.data(), lats.data(), lngs.data(), ids.size());
+  fresh.build();
+
+  for (int32_t z = config.minZoom; z <= config.maxZoom + 1; z++) {
+    const auto actual = changed.getClusters(worldAt(z));
+    const auto expected = fresh.getClusters(worldAt(z));
+    assert(actual.size() == expected.size());
+    for (size_t i = 0; i < actual.size(); i++) {
+      assert(actual[i].id == expected[i].id && actual[i].count == expected[i].count);
+      assert(actual[i].x == expected[i].x && actual[i].y == expected[i].y);
+    }
+  }
+}
+
 static void testExpansionZoomOfClusterSurvivingToLowerZooms() {
   ClusterEngineCore engine;
   const ClusterEngineConfig config = expansionConfig();
@@ -2470,6 +2538,8 @@ int main() {
   testSuperclusterAntimeridianParity();
   testSuperclusterDatasetParity();
   testGetClustersAcrossAntimeridian();
+  testWorldQueriesReturnClustersAtTheClamp();
+  testChangedExtentReprojectsTheLoadedPoints();
   testExpansionZoomOfClusterSurvivingToLowerZooms();
   testExpansionZoomOfIdenticalPoints();
   testExpansionZoomOfPointId();

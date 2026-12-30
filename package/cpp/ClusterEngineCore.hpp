@@ -466,6 +466,13 @@ public:
   /** Throws `std::invalid_argument` for an invalid config, leaving the engine unchanged. */
   void setOptions(const ClusterEngineConfig& options) {
     validateClusterEngineConfig(options);
+    if (options.extent != _options.extent) {
+      // The points were projected with the extent they were loaded under.
+      for (PointData& point : _points) {
+        point.x = lngToX(point.longitude, options.extent);
+        point.y = latToY(point.latitude, options.extent);
+      }
+    }
     _options = options;
     resetDerivedState();
   }
@@ -836,8 +843,13 @@ public:
 
     // Y grows southward (latToY is monotonically decreasing in latitude), so
     // north maps to the smaller Y and south to the larger Y.
-    const double minY = latToY(bounds.north, _options.extent);
-    const double maxY = latToY(bounds.south, _options.extent);
+    // Points past the clamp all lie on its line, and the centroid of a cluster
+    // of them can round a hair beyond it, so a box that reaches the clamp
+    // reaches the edge of the projection. Finite: +infinity marks the items a
+    // tree lost (see KDTree::remove).
+    const double minY = bounds.north >= CLAMP_MAX_LATITUDE ? 0.0 : latToY(bounds.north, _options.extent);
+    const double maxY = bounds.south <= -CLAMP_MAX_LATITUDE ? static_cast<double>(_options.extent)
+                                                           : latToY(bounds.south, _options.extent);
 
     std::vector<int32_t> idxBuf;
     // appendAtLevel is called from this loop only: with a second call site
