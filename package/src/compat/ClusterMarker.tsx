@@ -1,6 +1,11 @@
-import React, { memo, useEffect, useRef, type Ref } from 'react'
+import React, { memo, useEffect, useRef, useState, type Ref } from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
-import { Marker, type MapMarker, type MapMarkerProps } from 'react-native-maps'
+import {
+  Marker,
+  type MapMarker,
+  type MapMarkerProps,
+  type MapViewProps,
+} from 'react-native-maps'
 import type { ClusterFeature } from '../geojson/types'
 import type { LatLng } from './glide'
 import { reanimated, type Reanimated } from './reanimated'
@@ -244,6 +249,8 @@ export interface ClusterMarkerProps {
    */
   accessibilityLabel?: string
   tracksViewChanges?: boolean
+  /** The `provider` of the map this bubble is on. */
+  provider?: MapViewProps['provider']
   /**
    * Fade-in duration (ms) applied to the native marker `opacity` when this bubble
    * mounts. `0` disables the animation and renders a plain (non-animated) marker,
@@ -302,6 +309,7 @@ function ClusterMarker({
   clusterFontFamily,
   accessibilityLabel,
   tracksViewChanges = false,
+  provider,
   fadeInDuration = 0,
   fadeOutDuration = fadeInDuration,
   appearInstantly = false,
@@ -318,6 +326,21 @@ function ClusterMarker({
   const label = formatClusterCount(points)
   const { maxScale = MAX_TEXT_SCALE, fontSize = metrics.fontSize } =
     WIDE_LABELS[label.replace(/\d/g, '0')] ?? {}
+
+  // Apple Maps puts the middle of the native marker on the coordinate. That
+  // marker takes the size of its first child view when that is larger than it
+  // is, and never shrinks. So there the bubble sits in the middle of a view as
+  // large as the largest halo it has had: a smaller one would leave it up and
+  // to the left. Without the view, which React Native flattens away by default,
+  // the halo is the first child and the bubble lands down and to the right.
+  const onAppleMaps = Platform.OS === 'ios' && provider !== 'google'
+  const [largestHalo, setLargestHalo] = useState(haloSize)
+  if (onAppleMaps && haloSize > largestHalo) {
+    setLargestHalo(haloSize)
+  }
+  const box = onAppleMaps
+    ? { width: largestHalo, height: largestHalo }
+    : { width, height }
 
   // The bubble keeps its native marker while its cluster splits, merges or
   // changes colour, but with `tracksViewChanges` off Google Maps keeps showing
@@ -348,7 +371,10 @@ function ClusterMarker({
   }
 
   const bubble = (
-    <View style={[styles.container, { width, height }]}>
+    <View
+      collapsable={onAppleMaps ? false : undefined}
+      style={[styles.container, box]}
+    >
       <View
         style={[
           styles.halo,
@@ -498,6 +524,7 @@ function areClusterMarkerPropsEqual(
     prev.clusterFontFamily === next.clusterFontFamily &&
     prev.accessibilityLabel === next.accessibilityLabel &&
     prev.tracksViewChanges === next.tracksViewChanges &&
+    prev.provider === next.provider &&
     prev.fadeInDuration === next.fadeInDuration &&
     prev.fadeOutDuration === next.fadeOutDuration &&
     prev.exiting === next.exiting &&

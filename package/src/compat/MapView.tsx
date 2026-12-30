@@ -1375,6 +1375,7 @@ const CompatMapView = forwardRef(function CompatMapView(
           clusterFontFamily={data.clusterFontFamily}
           accessibilityLabel={data.accessibilityLabel}
           tracksViewChanges={data.tracksViewChanges}
+          provider={restProps.provider}
           fadeInDuration={clusterFadeIn}
           fadeOutDuration={exiting && isMapMoving ? 0 : clusterFadeIn}
           appearInstantly={isMapMoving}
