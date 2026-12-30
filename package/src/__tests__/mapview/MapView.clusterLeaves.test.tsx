@@ -539,7 +539,8 @@ describe('renderCluster getLeaves', () => {
     rerender(<Screen points={BEFORE} status="open" clusteringEnabled={false} />)
     await flush()
     expect(renderedMarkerIds(container)).toHaveLength(BEFORE.length)
-    expect(getLeaves()).toEqual([])
+    // The index is kept for when clustering is on again.
+    expect(getLeaves()).toHaveLength(GROUP.length)
     reads = []
     rerender(<Screen points={BEFORE} status="sold" />)
     await flush()

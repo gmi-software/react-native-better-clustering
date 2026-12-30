@@ -84,7 +84,8 @@ no `getTile`, and it changes at different times:
   replaced and the previous engine destroyed, so read `superClusterRef.current`
   when you query instead of keeping the instance: a destroyed one throws.
 - With `clusteringEnabled={false}`, and after the map unmounts, `current` is
-  `null`.
+  `null`. Turned on again, it stays `null` while the map still shows every marker
+  (see [Turn clustering off and on](./api/mapview.md#turn-clustering-off-and-on)).
 
 Whenever `current` is not `null`, it is loaded and ready to query. Query it in
 event handlers, not while rendering: `MapView` sets it after the render, so in

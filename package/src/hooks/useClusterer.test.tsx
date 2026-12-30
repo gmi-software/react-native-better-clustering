@@ -383,6 +383,50 @@ describe('useClusterer live updates', () => {
     })
   })
 
+  describe('paused', () => {
+    function renderPausable(onError: (error: Error) => void) {
+      return renderHook(
+        ({ data, paused }) =>
+          useClusterIndex(data, MAP_DIMENSIONS, REGION, { onError, paused }),
+        { initialProps: { data: feedAt(0), paused: false } }
+      )
+    }
+
+    it('keeps a build that was already running, and starts no other', async () => {
+      const onError = jest.fn()
+      const { result, rerender } = renderPausable(onError)
+      rerender({ data: feedAt(1), paused: true })
+      await settleBuild()
+
+      expect(result.current.supercluster.isLoaded).toBe(true)
+      expect(result.current.isCurrent).toBe(false)
+      expect(heldBuilds).toHaveLength(0)
+
+      rerender({ data: feedAt(1), paused: false })
+      await settleBuild()
+
+      expect(result.current.isCurrent).toBe(true)
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('starts a build that failed meanwhile again, without an error', async () => {
+      const onError = jest.fn()
+      const { result, rerender } = renderPausable(onError)
+      const data = feedAt(0)
+      rerender({ data, paused: true })
+      await settleBuild(new Error('first'))
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(heldBuilds).toHaveLength(0)
+
+      rerender({ data, paused: false })
+      await settleBuild()
+
+      expect(result.current.isCurrent).toBe(true)
+      expect(onError).not.toHaveBeenCalled()
+    })
+  })
+
   it('destroys a build that lands after unmount', async () => {
     const destroy = jest.spyOn(Supercluster.prototype, 'destroy')
     const onError = jest.fn()

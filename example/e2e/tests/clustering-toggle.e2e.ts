@@ -18,4 +18,6 @@ test('clusteringEnabled off shows every marker, and on clusters them again', asy
   await toggle.check()
   await hud.expect('hud-markers-mounted').toBeLessThan(300)
   await hud.expect('hud-clusters').toBeGreaterThan(0)
+  // From the index it kept, so the map was never empty.
+  await hud.expect('hud-engine-builds').toBe(1)
 })
