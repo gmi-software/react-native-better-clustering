@@ -86,6 +86,12 @@ export interface ClusterIndexOptions extends UseClustererOptions {
    * zooming can't split instead. Defaults to `false`.
    */
   stopAtMaxZoom?: boolean
+  /**
+   * Start no builds and run no queries, but keep the loaded index: `clusters`
+   * stay those of the last query. The compat `MapView` sets it while clustering
+   * is off. Defaults to `false`.
+   */
+  paused?: boolean
 }
 
 const NO_FEATURES: never[] = []
@@ -149,6 +155,8 @@ function withQueriedPoints<
  * - Hidden by `<Activity>`, it destroys the engine. Shown again, it keeps the
  *   last clusters until a new one has loaded. A build that was hidden while it
  *   ran and then fails is started once more, and only then reported.
+ * - While `options.paused`, keeps its engine but starts no build. A build that
+ *   was already running still lands; if it fails, it is started again later.
  *
  * @param isSameFeature - Extra equality a caller needs to share an index, on
  *   top of coordinates and `clusterProperties` inputs.
@@ -175,6 +183,7 @@ export function useClusterIndex<
     // Left undefined on purpose: `Supercluster` defaults it to `extent`.
     viewportTileSize,
     stopAtMaxZoom = false,
+    paused = false,
     onError,
   } = options ?? {}
 
@@ -266,6 +275,7 @@ export function useClusterIndex<
   const startedKeyRef = useRef<string | null>(null)
   /** The newest inputs, which a settling build compares its own against. */
   const latestKeyRef = useRef(buildKey)
+  const pausedRef = useRef(paused)
   // Bumped when a build settles, so the effect below can start the next one.
   const [settledBuilds, setSettledBuilds] = useState(0)
   /** The newest points, which a build that lands takes over from its own. */
@@ -290,6 +300,10 @@ export function useClusterIndex<
 
   useEffect(() => {
     latestKeyRef.current = buildKey
+    pausedRef.current = paused
+    if (paused) {
+      return
+    }
     // Inputs that change during a build wait for it, then build from the
     // newest array, skipping the ones in between.
     if (buildingRef.current || startedKeyRef.current === buildKey) {
@@ -346,7 +360,8 @@ export function useClusterIndex<
         }
         // Hidden and shown again meanwhile: no index is left to keep serving
         // queries, so build once more. That build reports its own failure.
-        if (hiddenDuringBuildRef.current) {
+        // Paused: nothing needs this index now, so build it when that ends.
+        if (hiddenDuringBuildRef.current || pausedRef.current) {
           startedKeyRef.current = null
           setSettledBuilds((count) => count + 1)
           return
@@ -365,7 +380,7 @@ export function useClusterIndex<
     // starts a build, and neither does `data` with the same content, which
     // keeps `indexed`. Running again for a settled build starts the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [indexed, buildKey, settledBuilds])
+  }, [indexed, buildKey, settledBuilds, paused])
 
   // Destroy a retired engine only after the commit that stopped rendering it:
   // handlers from the previous commit may still query it until then.
@@ -402,9 +417,9 @@ export function useClusterIndex<
   const { latitude, longitude, latitudeDelta, longitudeDelta } = region
   const { width, height } = mapDimensions
 
-  // `null` without a loaded engine.
+  // `null` without a loaded engine, and while paused.
   const queried = useMemo<Features<P, C, Coordinates> | null>(() => {
-    if (supercluster == null || !supercluster.isLoaded) {
+    if (paused || supercluster == null || !supercluster.isLoaded) {
       return null
     }
 
@@ -417,6 +432,7 @@ export function useClusterIndex<
       : supercluster.getClustersFromRegion(visibleRegion, { width, height })
   }, [
     supercluster,
+    paused,
     stopAtMaxZoom,
     latitude,
     longitude,
@@ -435,6 +451,7 @@ export function useClusterIndex<
   )
   // Hidden (`<Activity>`) and shown again: the engine is destroyed, and the
   // last clusters stay, whatever the region, until the next one has loaded.
+  // Paused, they stay too.
   const raw = queried ?? stable.raw
   let clusters = stable.clusters
   if (raw !== stable.raw) {

@@ -76,7 +76,7 @@ are supported, plus:
 | `maxZoom` | `20` | Maximum zoom level for clustering |
 | `extent` | `512` | Tile extent, in supercluster's sense: `radius` is in pixels of an `extent`-wide tile, so a larger `extent` clusters more tightly at the same `radius` |
 | `nodeSize` | `64` | KD-tree leaf size |
-| `clusteringEnabled` | `true` | Toggle clustering |
+| `clusteringEnabled` | `true` | Toggle clustering. See [Turn clustering off and on](#turn-clustering-off-and-on) |
 | `spiralEnabled` | `true` | Spread markers that share a location (a cluster that zooming can't split) into a spiral with connector lines. See [Markers at the same location](#markers-at-the-same-location) |
 | `spiderfyMinZoom` | `19` | Camera zoom from which such clusters spread without being pressed (react-native-map-clustering parity) |
 | `spiderfyMaxLeaves` | `50` | Most markers a cluster spiderfies into. A larger cluster of overlapping markers stays a bubble; pressing it still calls `onClusterPress` with every marker, so you can list them instead. Spider markers are spaced about 40 pt apart on screen |
@@ -222,6 +222,18 @@ build, which takes longer the more markers there are. To keep live updates cheap
 
 The example app's Live fleet scenario measures both, with up to 50,000 static
 markers and vehicles that move up to 10 times a second.
+
+## Turn clustering off and on
+
+With `clusteringEnabled={false}` the map shows every marker as it is, however
+many there are. Meanwhile `MapView` builds no index, `onMarkersChange` and
+`onRegionChangeComplete` get an empty list, and `superClusterRef.current` is
+`null`.
+
+Since 1.3.0 the map keeps the index it had, so turning clustering on again
+shows the clusters at once. When markers changed in the meantime, or the map
+started with clustering off, every marker stays on the map until the new index
+has loaded. Up to 1.2.0 the map is empty until then.
 
 ## Custom cluster UI
 

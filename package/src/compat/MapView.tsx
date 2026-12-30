@@ -83,6 +83,9 @@ const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window')
  */
 const noop = () => {}
 
+/** What the callbacks report while the map shows plain markers. */
+const NO_CLUSTERS: never[] = []
+
 function defaultClusterAccessibilityLabel(count: number): string {
   return `Cluster of ${count} markers`
 }
@@ -541,7 +544,9 @@ const CompatMapView = forwardRef(function CompatMapView(
       }
       return {
         otherChildren: others,
-        markerFeatures: [] as PointFeature[],
+        // Those of the last render that clustered, so the index stays as it is
+        // and is ready when clustering is on again.
+        markerFeatures: markerFeatureCache.last as PointFeature[],
       }
     }
 
@@ -599,18 +604,54 @@ const CompatMapView = forwardRef(function CompatMapView(
       // Past maxZoom, markers that share a location would turn into a stack
       // of markers; spiderfy spreads their cluster out instead.
       stopAtMaxZoom: true,
+      paused: !clusteringEnabled,
       onError: handleBuildError,
     }),
-    [radius, maxZoom, minZoom, minPoints, extent, nodeSize, handleBuildError]
+    [
+      radius,
+      maxZoom,
+      minZoom,
+      minPoints,
+      extent,
+      nodeSize,
+      clusteringEnabled,
+      handleBuildError,
+    ]
   )
 
-  const { clusters, supercluster, isCurrent } = useClusterIndex(
+  const {
+    clusters: indexClusters,
+    supercluster,
+    isCurrent,
+  } = useClusterIndex(
     markerFeatures,
     mapDimensions,
     currentRegion,
     clustererOptions,
     isSameMarkerFeature
   )
+
+  // The engine clustering was switched off with, `null` once clusters show
+  // again. Switched on, the map keeps its plain markers until an index has the
+  // current ones: the kept index may hold markers from before, or there is none
+  // yet. A newer engine is enough, as markers that change faster than a build
+  // loads would otherwise never cluster.
+  const [offEngine, setOffEngine] = useState<Supercluster | null>(
+    clusteringEnabled ? null : supercluster
+  )
+  const isWaitingForIndex =
+    offEngine != null &&
+    !(supercluster.isLoaded && (isCurrent || supercluster !== offEngine))
+  const showsClusters = clusteringEnabled && !isWaitingForIndex
+  const nextOffEngine = clusteringEnabled
+    ? isWaitingForIndex
+      ? offEngine
+      : null
+    : supercluster
+  if (nextOffEngine !== offEngine) {
+    setOffEngine(nextOffEngine)
+  }
+  const clusters = showsClusters ? indexClusters : NO_CLUSTERS
 
   // Callbacks are read through refs, so a new callback identity alone never
   // fires them: `onMarkersChange={setState}` with inline children would loop.
@@ -632,23 +673,24 @@ const CompatMapView = forwardRef(function CompatMapView(
       return
     }
     superClusterRef.current =
-      clusteringEnabled && supercluster.isLoaded ? supercluster : null
+      showsClusters && supercluster.isLoaded ? supercluster : null
     return () => {
       superClusterRef.current = null
     }
-  }, [superClusterRef, supercluster, clusteringEnabled])
+  }, [superClusterRef, supercluster, showsClusters])
 
   // `clusters` is the single source of truth for what is visible in the current
   // region. Reuse it for `onMarkersChange` instead of querying the engine again
   // (the previous `visibleFeatures` recomputed the exact same set, doubling the
   // synchronous JSI round-trips on every region change). It is stabilized, so
   // this fires only when the visible set actually changes, and not before the
-  // first index has loaded.
+  // first index has loaded. With clustering off, it reports an empty list.
+  const hasClusters = showsClusters ? supercluster.isLoaded : !clusteringEnabled
   useEffect(() => {
-    if (supercluster.isLoaded) {
+    if (hasClusters) {
       onMarkersChangeRef.current(clusters)
     }
-  }, [clusters, supercluster])
+  }, [clusters, supercluster, hasClusters])
 
   // The zoom `clusters` are queried at, so it must use the same tile size as
   // `clustererOptions`. A pressed spider collapses when it changes, which is
@@ -682,6 +724,10 @@ const CompatMapView = forwardRef(function CompatMapView(
     clusterId: number
     zoom: number
   } | null>(null)
+  // The index is kept while clustering is off, so the spider would open again.
+  if (!clusteringEnabled && pressedSpider != null) {
+    setPressedSpider(null)
+  }
   const pressedSpiderId =
     pressedSpider != null &&
     pressedSpider.supercluster === supercluster &&
@@ -913,9 +959,10 @@ const CompatMapView = forwardRef(function CompatMapView(
   // Forwards the already-computed `clusters`. A settle from before the first
   // index waits for it, unless that index failed to build. The map may have
   // moved on by then, or React rendered a later settle together with it: only
-  // then is the engine asked again, for the region of this settle.
+  // then is the engine asked again, for the region of this settle. With
+  // clustering off there is no index to wait for, and nothing to report.
   useEffect(() => {
-    if (!supercluster.isLoaded && !hasBuildFailed) {
+    if (!hasClusters && !hasBuildFailed) {
       return
     }
     for (const settle of settles) {
@@ -924,7 +971,9 @@ const CompatMapView = forwardRef(function CompatMapView(
         onRegionChangeCompleteRef.current(
           settle.region,
           settle.details,
-          settle.mapRegion === currentRegion || !supercluster.isLoaded
+          settle.mapRegion === currentRegion ||
+            !showsClusters ||
+            !supercluster.isLoaded
             ? clusters
             : supercluster.getClustersFromRegionUpToMaxZoom(
                 settle.mapRegion,
@@ -940,6 +989,8 @@ const CompatMapView = forwardRef(function CompatMapView(
     currentRegion,
     mapDimensions,
     supercluster,
+    showsClusters,
+    hasClusters,
     hasBuildFailed,
   ])
 
@@ -1018,7 +1069,7 @@ const CompatMapView = forwardRef(function CompatMapView(
     // What `renderCluster` returned that is not drawn, and not hidden on purpose.
     let undrawnCluster: unknown
 
-    if (!clusteringEnabled) {
+    if (!showsClusters) {
       return {
         immediateMarkers: propsChildren.filter(isMarker),
         clusterBubbleItems: bubbles,
@@ -1181,7 +1232,7 @@ const CompatMapView = forwardRef(function CompatMapView(
       undrawnCluster,
     }
   }, [
-    clusteringEnabled,
+    showsClusters,
     markerFeatures,
     nearClusters,
     isCurrent,
