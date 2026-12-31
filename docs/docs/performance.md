@@ -122,11 +122,23 @@ have the range of each number, the other marker counts, and the raw files.
 
 ### Google Maps on iOS
 
-Use react-native-maps 1.29.0 or newer there. At least 1.26.0 to 1.28.2 ignore
-`tracksViewChanges={false}` when a marker mounts with it, so Google Maps keeps
-drawing that marker again and again
-([react-native-maps#6089](https://github.com/react-native-maps/react-native-maps/issues/6089)).
-We found this in the code and did not measure it.
+Use react-native-maps 1.29.9 or newer there, with version 1.3.1 or newer of this
+library.
+
+- At least 1.26.0 to 1.28.2 ignore `tracksViewChanges={false}` when a marker
+  mounts with it, so Google Maps keeps drawing that marker again and again
+  ([react-native-maps#6089](https://github.com/react-native-maps/react-native-maps/issues/6089)).
+  We found this in the code and did not measure it.
+- 1.29.0 to 1.29.8 draw no cluster bubbles at all. We measured 1.29.0; the
+  others lack the same code.
+- From 1.29.9 on, bubbles of version 1.3.0 can keep the count they had before
+  their cluster split, or be cut off. Version 1.3.1 fixes that for the default
+  bubble. A [custom bubble](./api/mapview.md#custom-cluster-ui) needs the
+  second `redraw()` its example shows.
+- Default pins next to many bubbles can be cut or missing, with every version we
+  measured. Google's iOS SDK damages their image when many other markers get a
+  new one, and this library cannot prevent that. The more bubbles change at
+  once, the more likely it is.
 
 ## Measurements
 

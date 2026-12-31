@@ -65,6 +65,16 @@ const WIDE_LABELS: Partial<
 const START_DELAY_MS = 50
 
 /**
+ * Google Maps on iOS drops a redraw that follows another one within a few
+ * frames, and paints the first one after a change of size into an image of the
+ * old size. So a bubble that split kept its old count, or was cut. A redraw at
+ * least 50 ms later gets both right. It comes this long after the last change,
+ * for a busy UI thread, to twice as long: many at once damage other markers'
+ * images, and so does every redraw too many.
+ */
+const SETTLE_REDRAW_MS = 300
+
+/**
  * `react-native-maps` markers are native annotations: a bubble that unmounts and
  * remounts is removed and re-added in one commit, a visible blink. `MapView`
  * keys bubbles by their cluster's smallest marker, so most survive zoom steps;
@@ -350,16 +360,39 @@ function ClusterMarker({
   const markerRef = useRef<MapMarker>(null)
   const appearance = `${points}|${clusterColor}|${clusterTextColor}|${clusterFontFamily ?? ''}`
   const drawnAppearance = useRef<string | null>(null)
+  const settles = Platform.OS === 'ios' && provider === 'google'
+  const unsettled = useRef(false)
+  const drawnWidth = useRef(width)
+  const lastRedraw = useRef(0)
   useEffect(() => {
-    if (drawnAppearance.current === appearance) {
+    if (drawnAppearance.current !== appearance) {
+      const now = Date.now()
+      const mounted = drawnAppearance.current != null
+      const resized = mounted && drawnWidth.current !== width
+      const soon = mounted && now - lastRedraw.current < 2 * SETTLE_REDRAW_MS
+      unsettled.current ||= resized || soon
+      drawnAppearance.current = appearance
+      drawnWidth.current = width
+      lastRedraw.current = now
+      // react-native-maps redraws a resized marker itself there.
+      if (!tracksViewChanges && !(settles && resized)) {
+        // Apps that mock `Marker` in their tests may have no `redraw`.
+        markerRef.current?.redraw?.()
+      }
+    }
+    if (!settles || tracksViewChanges || !unsettled.current) {
       return
     }
-    drawnAppearance.current = appearance
-    if (!tracksViewChanges) {
-      // Apps that mock `Marker` in their tests may have no `redraw`.
-      markerRef.current?.redraw?.()
-    }
-  }, [appearance, tracksViewChanges])
+    const timer = setTimeout(
+      () => {
+        unsettled.current = false
+        lastRedraw.current = Date.now()
+        markerRef.current?.redraw?.()
+      },
+      SETTLE_REDRAW_MS * (1 + Math.random())
+    )
+    return () => clearTimeout(timer)
+  }, [appearance, settles, tracksViewChanges, width])
 
   const markerProps = {
     coordinate: { latitude, longitude },

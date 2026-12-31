@@ -378,6 +378,139 @@ describe('ClusterMarker redraw', () => {
   })
 })
 
+// Google's iOS SDK drops a redraw that follows another within a few frames, and
+// paints the first one after a change of size into an image of the old size: a
+// bubble kept its old count after a split, or was cut.
+describe('ClusterMarker settle redraw on Google Maps for iOS', () => {
+  const withCount = (count: number): ClusterFeature => ({
+    ...CLUSTER,
+    properties: { ...CLUSTER.properties, point_count: count },
+  })
+  const mounted = (overrides: Partial<ClusterMarkerProps> = {}) => {
+    const props = baseProps({ provider: 'google', ...overrides })
+    const { rerender, unmount } = render(<ClusterMarker {...props} />)
+    // Whatever the mount set off is over.
+    jest.advanceTimersByTime(1_000)
+    const atMount = redraw.mock.calls.length
+    redraw.mockClear()
+    return {
+      atMount,
+      unmount,
+      update: (next: Partial<ClusterMarkerProps>) =>
+        rerender(<ClusterMarker {...props} {...next} />),
+    }
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    redraw.mockClear()
+  })
+
+  afterEach(() => {
+    platform.OS = 'ios'
+    jest.useRealTimers()
+  })
+
+  it.each([
+    ['a plain', 0],
+    ['a fading', 250],
+  ])('redraws %s bubble once its new size has settled', (_, fade) => {
+    const { update } = mounted({ fadeInDuration: fade })
+
+    update({ fadeInDuration: fade, feature: withCount(5) })
+    // Too early, the SDK draws it at the old size.
+    jest.advanceTimersByTime(50)
+    expect(redraw).not.toHaveBeenCalled()
+
+    jest.advanceTimersByTime(1_000)
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
+  it('redraws a single change that keeps the size at once, and only once', () => {
+    const { update } = mounted({ feature: withCount(100) })
+
+    update({ feature: withCount(200) })
+    expect(redraw).toHaveBeenCalledTimes(1)
+
+    jest.advanceTimersByTime(1_000)
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
+  it('redraws again once after several changes in a row', () => {
+    const { update } = mounted({ feature: withCount(100) })
+
+    for (const count of [1_100, 1_000, 340]) {
+      update({ feature: withCount(count) })
+      jest.advanceTimersByTime(90)
+    }
+    expect(redraw).toHaveBeenCalledTimes(3)
+
+    jest.advanceTimersByTime(1_000)
+    expect(redraw).toHaveBeenCalledTimes(4)
+  })
+
+  it('redraws again after a change that was taken back', () => {
+    const { update } = mounted({ feature: withCount(100) })
+
+    update({ feature: withCount(1_000) })
+    jest.advanceTimersByTime(20)
+    update({ feature: withCount(100) })
+    redraw.mockClear()
+
+    jest.advanceTimersByTime(1_000)
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
+  it('redraws a bubble that only mounted or moved no more than before', () => {
+    const { atMount, update } = mounted()
+    expect(atMount).toBe(1)
+
+    update({
+      feature: {
+        ...CLUSTER,
+        geometry: { type: 'Point', coordinates: [-122.43, 37.79] },
+      },
+    })
+    jest.advanceTimersByTime(1_000)
+
+    expect(redraw).not.toHaveBeenCalled()
+  })
+
+  it('does not redraw a bubble that is gone', () => {
+    const { unmount, update } = mounted()
+    update({ feature: withCount(5) })
+    redraw.mockClear()
+
+    unmount()
+    jest.advanceTimersByTime(1_000)
+
+    expect(redraw).not.toHaveBeenCalled()
+  })
+
+  it('leaves it to the map while tracksViewChanges is on', () => {
+    const { update } = mounted({ tracksViewChanges: true })
+
+    update({ tracksViewChanges: true, feature: withCount(5) })
+    jest.advanceTimersByTime(1_000)
+
+    expect(redraw).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Apple Maps', 'ios', undefined],
+    ['Android', 'android', undefined],
+    ['Android with the provider set', 'android', 'google' as const],
+  ])('redraws a changed bubble only once on %s', (_, os, provider) => {
+    platform.OS = os
+    const { update } = mounted({ provider })
+
+    update({ provider, feature: withCount(5) })
+    jest.advanceTimersByTime(1_000)
+
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('ClusterMarker count', () => {
   const withCount = (count: number): ClusterFeature => ({
     ...CLUSTER,

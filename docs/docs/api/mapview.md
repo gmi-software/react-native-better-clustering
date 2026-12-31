@@ -264,7 +264,7 @@ Pass `renderCluster` for full control over the cluster bubble:
 
 ```tsx
 import { useEffect, useRef } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import MapView, {
   type RenderClusterProps,
 } from 'react-native-better-clustering'
@@ -274,10 +274,14 @@ function ClusterBubble(cluster: RenderClusterProps) {
   const [longitude, latitude] = cluster.geometry.coordinates
   const count = cluster.properties.point_count
 
-  // Draw the bubble again once it has mounted, and when the count changes.
+  // Draw the bubble again once it has mounted, and when the count changes. On
+  // iOS once more: Google Maps can miss the first redraw there.
   const marker = useRef<MapMarker>(null)
   useEffect(() => {
     marker.current?.redraw()
+    if (Platform.OS !== 'ios') return
+    const timer = setTimeout(() => marker.current?.redraw(), 300)
+    return () => clearTimeout(timer)
   }, [count])
 
   return (
@@ -308,6 +312,13 @@ Keep the call to `redraw()`. With `tracksViewChanges` off, the default, Google
 Maps keeps the first image of a marker. On Android, react-native-maps takes that
 image before the bubble has its layout, so without `redraw()` a new bubble can
 miss its text or be cut off.
+
+Keep the second `redraw()` if your app uses `provider="google"` on iOS with
+react-native-maps 1.29.9 or newer. Google's iOS SDK can drop a redraw that
+follows another one within a few frames, and draws the first one after the
+bubble changed its size at the old size. With one `redraw()` a bubble can keep
+the count it had before its cluster split, or be cut off. The default bubble
+takes care of it from 1.3.1 on.
 
 Keep the `anchor` too. Without it Google Maps stands a marker's view on its
 coordinate, so the bubble is drawn half its height above its cluster, on Android
@@ -341,7 +352,7 @@ green when a shop in it is open, and gray when all of them are closed:
 
 ```tsx
 import { useEffect, useRef } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import MapView, {
   type RenderClusterProps,
 } from 'react-native-better-clustering'
@@ -373,9 +384,13 @@ function ShopCluster(cluster: RenderClusterProps) {
   const color = shops.length === 0 ? 'black' : open ? 'green' : 'gray'
 
   // Draw the bubble again once it has mounted, and when it looks different.
+  // On iOS once more: Google Maps can miss the first redraw there.
   const marker = useRef<MapMarker>(null)
   useEffect(() => {
     marker.current?.redraw()
+    if (Platform.OS !== 'ios') return
+    const timer = setTimeout(() => marker.current?.redraw(), 300)
+    return () => clearTimeout(timer)
   }, [color, count])
 
   return (
