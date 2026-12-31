@@ -1,4 +1,5 @@
 import { test as base } from '@e2e-dev/mobile'
+import type { Locator, Screen } from 'e2e'
 import { expect } from 'e2e'
 import { Hud } from './hud.ts'
 
@@ -31,7 +32,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         timeout: 60_000,
       })
       const item = screen.getByTestId(`scenario-${id}`)
-      await screen.scrollUntilVisible(item)
+      await scrollToRow(screen, item)
       await item.tap()
       await expect(screen.getByTestId('back')).toBeVisible()
     })
@@ -40,6 +41,31 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await provide(new Hud(screen))
   },
 })
+
+/**
+ * Scrolls the menu to a row, and up from its bottom tenth. The list runs on
+ * under Android's navigation bar, and for a moment after the start the runner
+ * takes a row under the bar for a visible one. Then the row is gone.
+ */
+async function scrollToRow(screen: Screen, row: Locator): Promise<void> {
+  await screen.scrollUntilVisible(row)
+  const menu = screen.getByTestId('scenario-menu')
+  const list = await menu.boundingBox()
+  // The menu itself once the row is gone: a read of the row would wait for it.
+  const box = await row.or(menu).last().boundingBox()
+  if (
+    list != null &&
+    box != null &&
+    box.y + box.height > list.y + list.height * 0.9
+  ) {
+    // Slow enough not to fling the list, so the row stays on the screen.
+    await screen.swipe({
+      from: { x: '50%', y: '75%' },
+      to: { x: '50%', y: '45%' },
+      duration: 600,
+    })
+  }
+}
 
 /**
  * With the placeholder key of `app.json`, Google Maps draws nothing, reports no

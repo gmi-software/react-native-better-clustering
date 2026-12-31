@@ -132,6 +132,12 @@ With the placeholder Maps key, the Android map reports no region and its camera 
 ANDROID_MAPS_KEY=placeholder bun run e2e:android
 ```
 
+On a Realme phone, a test can fail with `operation timed out` on any step, after the screen could not be read for 30 seconds. The runner's background process starts a helper app on the phone. When a read is late once, it starts that app again for every read from then on, and the phone's system kills an app that starts that often. Stop the background process, and the next run starts a new one. Other projects on the computer share it, so check first that none of them runs tests:
+
+```bash
+node node_modules/.bun/node_modules/agent-device/bin/agent-device.mjs daemon stop
+```
+
 Nothing is retried. A failed test leaves a trace in `example/e2e/output/results/`, `trace.md`, with its steps and the screen at the end. To look closer, add `--video` for a recording of each test, or `--step` to hold before every step.
 
 A test opens its scenario with `openScenario`, which starts the app again, so tests don't depend on each other. Read numbers through the `hud` fixture (`example/e2e/support/hud.ts`). To check that nothing was built or mounted, first wait for something that proves the operation is over, then use `hud.expectToStay`.
