@@ -615,7 +615,7 @@ const CompatMapView = forwardRef(function CompatMapView(
       // of markers; spiderfy spreads their cluster out instead.
       stopAtMaxZoom: true,
       // Made by splitMarkerChildren(), and only read after.
-      featuresNeverChange: true,
+      dataNeverChanges: true,
       paused: !clusteringEnabled,
       onError: handleBuildError,
     }),
