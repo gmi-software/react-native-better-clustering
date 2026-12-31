@@ -147,7 +147,7 @@ function withQueriedPoints<
  *   only other properties change, leaves are refreshed without a rebuild.
  * - Double-buffers: the previous engine keeps serving queries until its
  *   replacement has loaded, and is destroyed after the commit that retires it.
- * - Builds each new version from the active index, so a live update of a few
+ * - Builds each new version from the newest index, so a live update of a few
  *   points among many redoes only the clustering around them.
  * - Runs one build at a time. A build that newer data overtakes still replaces
  *   the active engine once it loads, and then the newest array builds, so data
@@ -253,11 +253,11 @@ export function useClusterIndex<
   const [active, setActive] = useState<ActiveIndex<P, C, Coordinates> | null>(
     null
   )
-  // The engine a new build starts from, read when that build starts.
-  const activeRef = useRef(active)
-  useEffect(() => {
-    activeRef.current = active
-  })
+  // The engine of the build that landed last, which the next build starts from.
+  // Not `active`: a build can land after a commit and before its effects, which
+  // start the next build while `active` is still the engine before it. That one
+  // has handed over its packed points, so all of them would be packed again.
+  const newestEngineRef = useRef<Supercluster<P, C, Coordinates> | null>(null)
 
   // Everything a build depends on. Only `clusterPropertiesKey` is not a
   // number, so keeping it last keeps different inputs apart.
@@ -340,12 +340,12 @@ export function useClusterIndex<
       viewportTileSize,
     })
 
-    // From the active index: when few points moved, only the clustering
+    // From the newest index: when few points moved, only the clustering
     // around them is done again. From `points`, not `indexed`: the content is
     // the same, and the first query then returns the newest points.
     const load = next.loadAsyncFrom(
       points,
-      activeRef.current?.supercluster ?? null,
+      newestEngineRef.current,
       featuresNeverChange
     )
     load.then(
@@ -366,6 +366,7 @@ export function useClusterIndex<
         // Lands even when newer inputs have arrived: it is still newer than
         // the active engine, which the `active` cleanup then destroys.
         landedRef.current.push(next)
+        newestEngineRef.current = next
         setActive({ supercluster: next, version })
         setSettledBuilds((count) => count + 1)
       },
