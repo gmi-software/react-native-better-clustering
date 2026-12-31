@@ -6,7 +6,13 @@ import React, {
   useState,
   type Ref,
 } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type ImageURISource,
+} from 'react-native'
 import {
   Marker,
   type MapMarker,
@@ -194,6 +200,16 @@ function createFadingMarker({
       }
     }, [exiting, toLatitude, toLongitude, glideDuration, latitude, longitude])
 
+    // While bubbles animate, each React commit makes Fabric on Android send
+    // every one of them the props of its marker's last React update again, and
+    // `react-native-maps` loads an `image` anew each time, equal or not. So an
+    // update that leaves the image alone follows each one that changes it.
+    // `draggable` is off either way.
+    const imageUri = (markerProps.image as ImageURISource | undefined)?.uri
+    const [sentImageUri, setSentImageUri] = useState<string>()
+    useEffect(() => setSentImageUri(imageUri), [imageUri])
+    const isImageSent = imageUri != null && imageUri === sentImageUri
+
     const animatedProps = useAnimatedProps(() => ({
       opacity: opacity.value,
       coordinate: { latitude: latitude.value, longitude: longitude.value },
@@ -207,6 +223,7 @@ function createFadingMarker({
       <AnimatedMarker
         ref={ref}
         {...markerProps}
+        {...(isImageSent ? { draggable: false } : {})}
         coordinate={start}
         animatedProps={animatedProps}
       />

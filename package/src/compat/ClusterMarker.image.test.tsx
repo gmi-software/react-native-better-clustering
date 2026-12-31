@@ -62,6 +62,7 @@ const PROPS = {
 describe('ClusterMarker with an image', () => {
   beforeEach(() => {
     markerProps.length = 0
+    redraw.mockClear()
   })
 
   it('gives the marker the image and no views', () => {
@@ -100,6 +101,45 @@ describe('ClusterMarker with an image', () => {
       image: { uri: 'file:///bubble/12/#00B386' },
       animatedProps: { opacity: 0 },
     })
+  })
+
+  it('follows a new image with an update that does not have it', () => {
+    // What React sends to the native marker: the props that changed.
+    const updates = () =>
+      markerProps.slice(1).map((props, index) =>
+        Object.keys(props).filter((name) => {
+          const [now, before] = [props[name], markerProps[index]![name]]
+          return JSON.stringify(now) !== JSON.stringify(before)
+        })
+      )
+    const { rerender } = render(
+      <ClusterMarker {...PROPS} feature={withCount(12)} fadeInDuration={250} />
+    )
+    expect(updates()).toEqual([['draggable']])
+    expect(markerProps.at(-1)).toMatchObject({
+      image: { uri: 'file:///bubble/12/#00B386' },
+      draggable: false,
+    })
+
+    markerProps.length = 0
+    rerender(
+      <ClusterMarker {...PROPS} feature={withCount(7)} fadeInDuration={250} />
+    )
+    expect(markerProps[0]).toMatchObject({
+      image: { uri: 'file:///bubble/7/#00B386' },
+    })
+    expect(markerProps[0]).not.toHaveProperty('draggable')
+    expect(updates().at(-1)).toEqual(['draggable'])
+  })
+
+  it('sends a bubble of views no second update', () => {
+    getBubbleImageUri.mockReturnValueOnce(undefined)
+    render(
+      <ClusterMarker {...PROPS} feature={withCount(12)} fadeInDuration={250} />
+    )
+
+    expect(markerProps).toHaveLength(1)
+    expect(markerProps[0]).not.toHaveProperty('draggable')
   })
 
   it('asks for the look of the views: abbreviated count, sizes and text scale', () => {
