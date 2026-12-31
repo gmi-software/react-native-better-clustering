@@ -70,8 +70,7 @@ export class Supercluster<
   private loadedPoints: ReadonlyArray<PointFeature<P, Coordinates>> = []
   /**
    * What the engine was given, for the next load to write only what changed.
-   * Kept from the second load of a chain on (see `loadAsyncFrom`), so a map
-   * whose points never change holds no buffer.
+   * Only `loadAsyncFrom` keeps it: nothing loads from any other instance.
    */
   private packed: PackedPointsState | null = null
   private readonly minLeafIndices = new WeakMap<ClusterFeature<C>, number>()
@@ -126,7 +125,7 @@ export class Supercluster<
       )
     }
 
-    const engine = this.prepareEngine(points)
+    const engine = this.prepareEngine(() => this.packAll(points))
     engine.build()
     this.engine = engine
     reportNativeMemory(engine)
@@ -147,7 +146,7 @@ export class Supercluster<
   async loadAsync(
     points: ReadonlyArray<PointFeature<P, Coordinates>>
   ): Promise<this> {
-    return this.loadAsyncFrom(points, null)
+    return this.loadInBackground(() => this.packAll(points), null)
   }
 
   /**
@@ -157,9 +156,10 @@ export class Supercluster<
    * The index is the one `loadAsync` builds. Points are packed into the buffer
    * `previous` was loaded from, and only those that differ are written, so
    * `previous` hands it over: another load from it packs every point again.
+   * Pass `null` for the first load of such a chain.
    *
-   * @param points - With a `previous`, an array that nothing changes later: it
-   *   is kept without a copy.
+   * @param points - An array that nothing changes later: it is kept without a
+   *   copy.
    * @param featuresNeverChange - Whether nothing changes a feature in place, so
    *   the same object as in `previous` needs no second look.
    *
@@ -171,6 +171,17 @@ export class Supercluster<
     previous: Supercluster<P, C, Coordinates> | null,
     featuresNeverChange = false
   ): Promise<this> {
+    return this.loadInBackground(
+      () => this.packChanges(points, previous, featuresNeverChange),
+      previous
+    )
+  }
+
+  /** @param pack - Sets the loaded points, and returns them packed. */
+  private async loadInBackground(
+    pack: () => ArrayBuffer,
+    previous: Supercluster<P, C, Coordinates> | null
+  ): Promise<this> {
     this.throwIfDestroyed()
 
     if (this.engine != null) {
@@ -179,7 +190,7 @@ export class Supercluster<
       )
     }
 
-    const engine = this.prepareEngine(points, previous, featuresNeverChange)
+    const engine = this.prepareEngine(pack)
     this.engine = engine
     this.building = true
     // Read by the native call below, so `previous` may be destroyed after.
@@ -488,18 +499,11 @@ export class Supercluster<
     return bounds == null ? coordinatesToRegion([]) : bboxToRegion(bounds)
   }
 
-  private prepareEngine(
-    points: ReadonlyArray<PointFeature<P, Coordinates>>,
-    previous: Supercluster<P, C, Coordinates> | null = null,
-    featuresNeverChange = false
-  ): ClusterEngine {
+  private prepareEngine(pack: () => ArrayBuffer): ClusterEngine {
     validateSuperclusterOptions(this.options)
 
     const clusterProperties = this.options.clusterProperties
-    const buffer =
-      previous == null
-        ? this.packAll(points)
-        : this.packChanges(points, previous, featuresNeverChange)
+    const buffer = pack()
     const engine = createNativeClusterEngine()
 
     engine.setOptions({
@@ -536,22 +540,27 @@ export class Supercluster<
     return packPointFeatures(valid, { values }).buffer
   }
 
-  /** {@linkcode packAll}, from the buffer `previous` was loaded from. */
+  /**
+   * {@linkcode packAll}, from the buffer `previous` was loaded from, and keeps
+   * the buffer for the next load.
+   */
   private packChanges(
     points: ReadonlyArray<PointFeature<P, Coordinates>>,
-    previous: Supercluster<P, C, Coordinates>,
+    previous: Supercluster<P, C, Coordinates> | null,
     featuresNeverChange: boolean
   ): ArrayBuffer {
-    // Taken, not shared: this load writes into it, and may throw halfway.
-    const previousPacked = previous.packed
-    previous.packed = null
+    const previousPacked = previous?.packed ?? null
+    if (previous != null) {
+      // Taken, not shared: this load writes into it, and may throw halfway.
+      previous.packed = null
+    }
     const { packed, valid, invalidIndices } = repackPoints(
       previousPacked,
       points,
       this.options.clusterProperties,
       // Newer than the features the buffer was written from after
       // replaceLoadedFeatures(), but with the same coordinates and values.
-      featuresNeverChange ? previous.loadedFeatures : null
+      featuresNeverChange && previous != null ? previous.loadedFeatures : null
     )
     warnSkippedPoints(invalidIndices, points.length)
 

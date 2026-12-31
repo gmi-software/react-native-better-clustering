@@ -115,7 +115,11 @@ describe('loadAsyncFrom over live updates', () => {
         const place = () => (random() < 0.06 ? NaN : 20 + int(50) / 100)
         const make = () => point(place(), place(), int(9))
         let points = Array.from({ length: 5 + int(30) }, make)
-        let active = await new Supercluster<Props>(options).loadAsync(points)
+        // As the hooks start a chain, and as an index that keeps no buffer does.
+        const first = new Supercluster<Props>(options)
+        let active = await (seed % 5 === 0
+          ? first.loadAsync(points)
+          : first.loadAsyncFrom(points, null))
 
         for (let update = 0; update < 12; update++) {
           const next = points.slice()
@@ -200,6 +204,45 @@ describe('loadAsyncFrom over live updates', () => {
       expect(contents(index)).toEqual(contents(fresh))
     }
     expect(second.isLoaded).toBe(true)
+  })
+
+  it.each([
+    ['no points', []],
+    ['no valid points', [point(NaN, 20), point(20, NaN)]],
+  ])('takes over from an index with %s', async (_, none) => {
+    for (const options of [undefined, SUMS]) {
+      let active = await new Supercluster<Props>(options).loadAsyncFrom(
+        none,
+        null,
+        true
+      )
+      expect(contents(active)).toEqual([[], [], [], []])
+      for (const points of [near(), none, near()]) {
+        active = await new Supercluster<Props>(options).loadAsyncFrom(
+          points,
+          active,
+          true
+        )
+        expect(contents(active)).toEqual(
+          contents(new Supercluster<Props>(options).load(points))
+        )
+      }
+    }
+  })
+
+  it('packs only what changed from the first update on', async () => {
+    const writes = spyOn(DataView.prototype, 'setFloat64')
+    const points = near()
+    const first = await new Supercluster<Props>().loadAsyncFrom(points, null)
+    writes.mockClear()
+    await new Supercluster<Props>().loadAsyncFrom(
+      points.with(1, point(25, 25)),
+      first,
+      true
+    )
+    const written = writes.mock.calls.map(([, value]) => value)
+    writes.mockRestore()
+    expect(written).toEqual([25, 25])
   })
 
   it('loads the next points after one that throws halfway', async () => {

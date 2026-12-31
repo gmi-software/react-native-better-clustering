@@ -212,9 +212,8 @@ Any change to the children, even to a marker that does not cluster, makes
 the index needs rebuilding. An array of markers it has read before, at the same
 place among the children, costs a comparison of its elements rather than a read
 of each marker. A rebuild then also packs the markers that changed for the native
-build, and every clustered marker when it is the first rebuild. Adding or removing
-a marker moves the ones after it to new positions, so those are packed again too.
-To keep live updates cheap:
+build. Adding or removing a marker moves the ones after it to new positions, so
+those are packed again too. To keep live updates cheap:
 
 - Create the elements of markers that do not move once (with `useMemo`), and
   pass them as a child of their own (`{staticMarkers}`) rather than spread into
