@@ -192,13 +192,21 @@ void testSetPointsCopiesTheBuffer() {
 
   auto previous = makeEngine(20000);
   previous->build();
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     auto buffer = packPoints(20000);
     auto engine = makeEngine(10);
     engine->setPoints(buffer);
+    const auto overwrite = [&buffer] {
+      std::memset(buffer->data(), 0xFF, buffer->size());
+      buffer.reset();
+    };
+    // Before the build starts, and while it runs.
+    const bool isBeforeBuild = i < 2;
+    if (isBeforeBuild)
+      overwrite();
     auto build = i % 2 == 0 ? engine->buildAsync() : engine->buildAsyncFrom(previous);
-    std::memset(buffer->data(), 0xFF, buffer->size());
-    buffer.reset();
+    if (!isBeforeBuild)
+      overwrite();
     build->await().get();
     assert(engine->getPointCount() == 20000);
     assert(engine->getClusters(world).size() == clusters);

@@ -27,8 +27,9 @@ ceiling. Where each step runs decides what a large dataset costs.
   the JS thread. Here, turning the children into points, packing them and
   copying them into the engine run there, but the build does not. Those steps
   still grow with the number of markers, though an update that changes a few
-  markers packs only those. For that, the packed points stay in memory: 20 bytes per
-  marker, and 8 more for each `clusterProperties` entry.
+  markers packs only those. For that, the packed points stay in memory: 20 bytes
+  per marker, and 8 more for each `clusterProperties` entry. After markers are
+  removed, it can be up to twice as much as the ones left need.
 - **Querying.** A query blocks the JS thread for as long as it takes, and
   returns only the features in the region.
 - **Rendering is the ceiling.** Each visible marker and cluster is a native map

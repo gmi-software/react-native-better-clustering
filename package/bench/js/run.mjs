@@ -231,14 +231,14 @@ function operationsFor(lib, size) {
   )
 
   // What useClusterIndex does on the JS thread with each new array of points:
-  // copies it, compares it with the last one, and loads a new index from the
+  // copies it unless nothing changes it later, compares it with the last one, and loads a new index from the
   // one before. `length` of what it loaded.
   const indexUpdate = (clusterProperties, featuresNeverChange) => {
     const cache = lib.createSameContentCache()
     let input = { indexed: [] }
     let active = null
     return (data) => {
-      const points = data.slice()
+      const points = featuresNeverChange ? data : data.slice()
       if (lib.hasSameIndexContentAs(cache, input, points, clusterProperties)) {
         throw new BenchError('a live update changed no point')
       }
