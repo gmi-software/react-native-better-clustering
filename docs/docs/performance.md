@@ -220,17 +220,16 @@ on the iOS Simulator (iPhone 17 Pro, Apple M5 Pro), with this library between
 
 ## Roadmap
 
-Today this library moves clustering compute to C++. Visible markers are still
-rendered through `react-native-maps` `<Marker>` components, which is the ceiling
-described above.
+This library moves clustering compute to C++ and stays on top of
+`react-native-maps`: visible markers are still rendered through its `<Marker>`
+components, which is the ceiling described above.
 
-- **Near term**, within `react-native-maps`: stable marker pooling and smarter
-  defaults. Default bubbles on Android already share cached images. Still
-  bounded by the cost of each annotation.
-- **The goal**: a native render layer. The C++ engine feeds packed point data
-  directly into native bubble rendering, drawn in a single native pass instead
-  of one React `<Marker>` per cluster or point, behind the same `MapView` +
-  `<Marker>` API.
+Planned, all within `react-native-maps`: reusing mounted markers between zoom
+steps, and smarter defaults. Both stay bounded by the cost of each annotation.
+
+There is no plan for a native render layer here. If your app needs one, see
+[react-native-better-maps](https://github.com/gmi-software/react-native-better-maps),
+which draws markers and clusters natively, with no view per marker.
 
 Track progress in
 [GitHub Issues](https://github.com/gmi-software/react-native-better-clustering/issues).
