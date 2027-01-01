@@ -623,7 +623,8 @@ function sameLatLng(a: LatLng | undefined, b: LatLng | undefined): boolean {
 
 /**
  * Leaves out `appearInstantly` and `glideFrom`, which only matter when the
- * bubble mounts.
+ * bubble mounts, and `glideDuration`, which only matters once it has another
+ * place to go to: a new `feature` or `glideTo`.
  */
 function areClusterMarkerPropsEqual(
   prev: ClusterMarkerProps,
@@ -641,8 +642,7 @@ function areClusterMarkerPropsEqual(
     prev.fadeInDuration === next.fadeInDuration &&
     prev.fadeOutDuration === next.fadeOutDuration &&
     prev.exiting === next.exiting &&
-    sameLatLng(prev.glideTo, next.glideTo) &&
-    prev.glideDuration === next.glideDuration
+    sameLatLng(prev.glideTo, next.glideTo)
   )
 }
 
