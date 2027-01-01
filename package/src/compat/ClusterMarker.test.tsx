@@ -1,4 +1,12 @@
-import { beforeEach, describe, expect, it, jest, mock } from 'bun:test'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+  mock,
+} from 'bun:test'
 import { render } from '@testing-library/react'
 import React from 'react'
 
@@ -9,10 +17,15 @@ import type { ClusterMarkerProps } from './ClusterMarker'
 const textProps: Array<Record<string, unknown>> = []
 const viewProps: Array<Record<string, unknown>> = []
 
+const platform = {
+  OS: 'ios',
+  select: (options: Record<string, unknown>) => options.default,
+}
+
 // Registered before the module under test is imported (below), so its
 // react-native / reanimated / maps imports resolve to these stubs.
 mock.module('react-native', () => ({
-  Platform: { select: (options: Record<string, unknown>) => options.default },
+  Platform: platform,
   StyleSheet: { create: (styles: unknown) => styles },
   Text: (props: { children?: React.ReactNode }) => {
     textProps.push(props)
@@ -502,6 +515,91 @@ describe('ClusterMarker anchor', () => {
 
     expect(markerProps.at(-1)).toHaveProperty('animatedProps')
     expect(markerProps.at(-1)?.anchor).toEqual({ x: 0.5, y: 0.5 })
+  })
+})
+
+describe('ClusterMarker on Apple Maps', () => {
+  type Box = { width: number; height: number }
+  const withCount = (count: number): ClusterFeature => ({
+    ...CLUSTER,
+    properties: { ...CLUSTER.properties, point_count: count },
+  })
+  /** The outermost view of the last render, and the halo and bubble in it. */
+  const lastBubble = () => {
+    const [outer, halo, ring] = viewProps
+      .slice(-4)
+      .map((props) => Object.assign({}, ...[props.style].flat()) as Box)
+    return { collapsable: viewProps.at(-4)?.collapsable, outer, halo, ring }
+  }
+
+  beforeEach(() => {
+    viewProps.length = 0
+  })
+  afterEach(() => {
+    platform.OS = 'ios'
+  })
+
+  // `react-native-maps` gives the native marker the size of its first child, if
+  // that is larger, and Apple Maps centres the marker. A flattened outer view
+  // leaves the halo as the first child, and the bubble off its coordinate.
+  it.each([2, 5, 120, 1_000])(
+    'keeps the view that centres a bubble of %i, at the size of its halo',
+    (count) => {
+      render(<ClusterMarker {...baseProps({ feature: withCount(count) })} />)
+
+      const { collapsable, outer, halo, ring } = lastBubble()
+      expect(collapsable).toBe(false)
+      expect(outer).toMatchObject({
+        width: halo?.width,
+        height: halo?.height,
+        justifyContent: 'center',
+        alignItems: 'center',
+      })
+      expect(ring?.width).toBeLessThan(outer?.width ?? 0)
+    }
+  )
+
+  it.each([
+    ['a plain', 0],
+    ['a fading', 250],
+  ])(
+    'keeps %s bubble in the middle of the largest marker it has had',
+    (_, fadeInDuration) => {
+      const props = baseProps({ fadeInDuration })
+      const { rerender } = render(
+        <ClusterMarker {...props} feature={withCount(5)} />
+      )
+      const small = lastBubble()
+      rerender(<ClusterMarker {...props} feature={withCount(1_000)} />)
+      const large = lastBubble()
+      rerender(<ClusterMarker {...props} feature={withCount(5)} />)
+      const shrunk = lastBubble()
+
+      expect(large.outer?.width).toBeGreaterThan(small.outer?.width ?? NaN)
+      // The native marker does not shrink, so its content must not either.
+      expect(shrunk.outer).toEqual(large.outer as Box)
+      expect(shrunk.halo).toEqual(small.halo as Box)
+      expect(shrunk.ring).toEqual(small.ring as Box)
+    }
+  )
+
+  // They take a picture of the view, which would cut the shadow, and follow its
+  // size both ways.
+  it.each([
+    ['Google Maps on iOS', 'ios', 'google'],
+    ['Android', 'android', undefined],
+  ] as const)('leaves the bubble on %s as it is', (_, os, provider) => {
+    platform.OS = os
+    const props = baseProps({ provider })
+    const { rerender } = render(
+      <ClusterMarker {...props} feature={withCount(1_000)} />
+    )
+    expect(lastBubble().outer).toMatchObject({ width: 72, height: 72 })
+    rerender(<ClusterMarker {...props} feature={withCount(2)} />)
+
+    const { collapsable, outer } = lastBubble()
+    expect(collapsable).toBeUndefined()
+    expect(outer?.width).toBeLessThan(60)
   })
 })
 
