@@ -233,7 +233,8 @@ export function Marker(props: MarkerMockProps) {
   const animated = props.animatedProps as
     { opacity?: number; coordinate?: LatLng } | undefined
   const opacity = animated?.opacity
-  const start = animated?.coordinate
+  // Until it moves, only the marker's own coordinate says where that is.
+  const start = animated && (animated.coordinate ?? props.coordinate)
   return createElement(
     'rn-marker',
     {

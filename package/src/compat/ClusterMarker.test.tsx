@@ -98,10 +98,7 @@ describe('ClusterMarker fade', () => {
     render(<ClusterMarker {...baseProps({ fadeInDuration: 250 })} />)
 
     // Mounts transparent; the effect then animates the shared value to 1.
-    expect(markerProps.at(-1)?.animatedProps).toEqual({
-      opacity: 0,
-      coordinate: { latitude: 37.78, longitude: -122.42 },
-    })
+    expect(markerProps.at(-1)?.animatedProps).toEqual({ opacity: 0 })
   })
 
   it('mounts opaque when it appears instantly', () => {
@@ -111,10 +108,7 @@ describe('ClusterMarker fade', () => {
       />
     )
 
-    expect(markerProps.at(-1)?.animatedProps).toEqual({
-      opacity: 1,
-      coordinate: { latitude: 37.78, longitude: -122.42 },
-    })
+    expect(markerProps.at(-1)?.animatedProps).toEqual({ opacity: 1 })
   })
 
   it('fades an exiting bubble out over its fade-out duration', () => {
@@ -206,6 +200,24 @@ describe('ClusterMarker glide', () => {
 
     expect(withTiming).toHaveBeenCalledWith(37.8, GLIDE)
     expect(withTiming).toHaveBeenCalledWith(-122.4, GLIDE)
+  })
+
+  it('sends its place once it has moved, also back where it mounted', () => {
+    const onPress = jest.fn()
+    const props = baseProps({ onPress, fadeInDuration: 250 })
+    const sent = () => markerProps.at(-1)?.animatedProps
+    const { rerender } = render(<ClusterMarker {...props} />)
+    expect(sent()).not.toHaveProperty('coordinate')
+    expect(markerProps.at(-1)?.coordinate).toEqual({
+      latitude: 37.78,
+      longitude: -122.42,
+    })
+
+    rerender(<ClusterMarker {...props} feature={at(37.8, -122.4)} />)
+    expect(sent()).toHaveProperty('coordinate')
+
+    rerender(<ClusterMarker {...props} feature={at(37.78, -122.42)} />)
+    expect(sent()).toHaveProperty('coordinate')
   })
 
   it('glides an exiting bubble into the one that took it in', () => {

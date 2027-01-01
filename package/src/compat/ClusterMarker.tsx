@@ -210,10 +210,24 @@ function createFadingMarker({
     useEffect(() => setSentImageUri(imageUri), [imageUri])
     const isImageSent = imageUri != null && imageUri === sentImageUri
 
-    const animatedProps = useAnimatedProps(() => ({
-      opacity: opacity.value,
-      coordinate: { latitude: latitude.value, longitude: longitude.value },
-    }))
+    // A bubble still where it mounted sends only its opacity: a marker that only
+    // fades would otherwise be placed again in every frame. Once it has moved it
+    // keeps sending its place, as the static `coordinate` stays at `start`.
+    const [hasMoved, setHasMoved] = useState(false)
+    if (!hasMoved && !sameLatLng(start, destination)) {
+      setHasMoved(true)
+    }
+    const animatedProps = useAnimatedProps(() =>
+      hasMoved
+        ? {
+            opacity: opacity.value,
+            coordinate: {
+              latitude: latitude.value,
+              longitude: longitude.value,
+            },
+          }
+        : { opacity: opacity.value }
+    )
 
     // The static `coordinate` stays where the bubble mounted. A React commit
     // applies it to the native marker, and Reanimated does not put the
