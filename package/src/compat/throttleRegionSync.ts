@@ -33,6 +33,16 @@ export interface ThrottleRegionSyncDeps {
 const HELD_SYNC_DELAY_MS = 300
 
 /**
+ * The delay is counted in this many short timers, not in one. While the UI
+ * thread draws bubbles, a moving map reports no regions, and a single timer
+ * that runs out meanwhile would take that for a stop: it would draw a level the
+ * map only passes through, before the final one. On Android, timers wait for
+ * the UI thread too, so a block of any length uses up one short timer, and the
+ * regions that follow it cancel the rest.
+ */
+const HELD_SYNC_STEPS = 6
+
+/**
  * Throttles cluster region syncs during continuous map movement.
  *
  * When `intervalMs` is 0, skips in-gesture syncs (caller should flush on settle).
@@ -58,16 +68,20 @@ export function scheduleThrottledRegionSync(
   const schedule =
     deps.schedule ??
     ((callback: () => void, delayMs: number) => setTimeout(callback, delayMs))
-  const syncLatest = () => {
-    state.timerId = null
-    if (state.latestRegion != null) {
-      sync(state.latestRegion)
-      state.lastSyncAt = deps.now?.() ?? Date.now()
-    }
+  const syncOnceStopped = (stepsLeft: number) => {
+    state.timerId = schedule(() => {
+      state.timerId = null
+      if (stepsLeft > 1) {
+        syncOnceStopped(stepsLeft - 1)
+      } else if (state.latestRegion != null) {
+        sync(state.latestRegion)
+        state.lastSyncAt = deps.now?.() ?? Date.now()
+      }
+    }, HELD_SYNC_DELAY_MS / HELD_SYNC_STEPS)
   }
   const syncOrHold = (next: Region) => {
     if (deps.shouldHold?.(next) === true) {
-      state.timerId = schedule(syncLatest, HELD_SYNC_DELAY_MS)
+      syncOnceStopped(HELD_SYNC_STEPS)
     } else {
       sync(next)
     }

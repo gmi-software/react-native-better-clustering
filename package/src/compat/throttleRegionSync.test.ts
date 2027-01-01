@@ -146,13 +146,33 @@ describe('scheduleThrottledRegionSync', () => {
     now = 50
     scheduleThrottledRegionSync(region(2), sync, state, holding)
     expect(scheduled).toHaveLength(1)
-    expect(scheduled[0]!.delay).toBe(300)
 
-    now = 300
-    scheduled[0]!.callback()
+    now = 0
+    while (state.timerId != null) {
+      expect(sync).not.toHaveBeenCalled()
+      const timer = scheduled.at(-1)!
+      now += timer.delay
+      timer.callback()
+    }
+    expect(now).toBe(300)
     expect(sync).toHaveBeenCalledTimes(1)
     expect(sync).toHaveBeenCalledWith(region(2))
-    expect(state.timerId).toBeNull()
+  })
+
+  it('does not take a blocked UI thread for a map that stopped', () => {
+    const holding = { ...deps(), shouldHold: () => true }
+    scheduleThrottledRegionSync(region(1), sync, state, holding)
+
+    // No region arrives while bubbles are drawn. Then the timer that ran out
+    // meanwhile comes first, and the regions of the moving map after it.
+    now = 900
+    scheduled[0]!.callback()
+    expect(sync).not.toHaveBeenCalled()
+
+    const pending = state.timerId!
+    scheduleThrottledRegionSync(region(2), sync, state, holding)
+    expect(holding.clearSchedule).toHaveBeenCalledWith(pending)
+    expect(sync).not.toHaveBeenCalled()
   })
 
   it('holds a trailing sync too', () => {
@@ -165,7 +185,7 @@ describe('scheduleThrottledRegionSync', () => {
     now = 100
     scheduled[0]!.callback()
     expect(sync).toHaveBeenCalledTimes(1)
-    expect(scheduled[1]!.delay).toBe(300)
+    expect(state.timerId).not.toBeNull()
   })
 })
 
