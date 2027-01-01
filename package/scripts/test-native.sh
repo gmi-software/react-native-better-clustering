@@ -30,10 +30,11 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/include/NitroModules"
 find "$NITRO/cpp" -name '*.hpp' -exec ln -s {} "$WORK/include/NitroModules/" \;
 
+# Nitro's views/ needs React Native's renderer, and the engine is not a view.
 SOURCES=(cpp/HybridClusterEngine.test.cpp cpp/HybridClusterEngine.cpp "$SPECS/HybridClusterEngineSpec.cpp" "$JSI/jsi/jsi.cpp")
 while IFS= read -r source; do
   SOURCES+=("$source")
-done < <(find "$NITRO/cpp" -name '*.cpp' ! -name InstallNitro.cpp)
+done < <(find "$NITRO/cpp" -name '*.cpp' ! -name InstallNitro.cpp ! -path '*/views/*')
 
 # Nitro's NitroTypeInfo.cpp uses std::unordered_map without including it, which
 # only libc++ forgives; -include lets it build against libstdc++ on Linux too.

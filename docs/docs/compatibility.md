@@ -56,8 +56,8 @@ The first row has the newest stable release of each package on 29 December
 2026. The Reanimated versions were 4.9.0 with React Native 0.89.1, 4.3.1 with
 0.85.3, and 4.1.7 on iOS with 0.81.5 and 0.78.3. The Expo 58 app did not have
 Reanimated. A new app with Expo 56 is not tested on Android, but this
-repository's example app uses Expo 56, and CI compiles the library in it for
-both platforms.
+repository's example app used Expo 56 until version 1.3.1, and CI compiled the
+library in it for both platforms. The example app now uses Expo 58.
 
 On 30 December 2026 we also ran the end-to-end tests of the example app with the
 code of version 1.3.0 and Expo 58: React Native 0.88.2, `react-native-maps`
