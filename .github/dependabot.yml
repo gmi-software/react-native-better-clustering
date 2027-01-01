@@ -81,7 +81,7 @@ updates:
       - dependency-name: react-native-worklets
       # These share React Native's version and move with it.
       - dependency-name: '@react-native/*'
-      # Expo SDK 56 expects ~5.7; `npx expo install --fix` moves it.
+      # Expo SDK 58 expects ~5.11; `npx expo install --fix` moves it.
       - dependency-name: react-native-safe-area-context
         update-types:
           - 'version-update:semver-minor'
