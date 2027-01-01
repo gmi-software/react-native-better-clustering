@@ -4,11 +4,10 @@ name: Versions
 # as a user installs it (scripts/version-app.mjs). The other workflows compile
 # the library in the example app, which has one set of versions.
 #
-# Weekly rather than on every pull request: it takes a macOS runner per row, and
-# mostly finds what changed in other packages. Not a required check.
+# Started by hand before a release (RELEASING.md), not on every pull request: it
+# takes a macOS runner per row, and mostly finds what changed in other packages.
+# Not a required check.
 on:
-  schedule:
-    - cron: '17 5 * * 1'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -102,29 +101,3 @@ jobs:
           VERSIONS: ${{ matrix.versions }}
           PLATFORM: ${{ matrix.platform }}
         run: node scripts/version-app.mjs "$VERSIONS" "$PLATFORM" "$RUNNER_TEMP/library/library.tgz" "$RUNNER_TEMP/app"
-
-  # A failed schedule only mails the last person who edited the cron line, so
-  # leave something the whole team sees.
-  report:
-    needs: [pack, app]
-    if: ${{ failure() && github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      - name: Open an issue, or comment on the open one
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: The weekly build with other versions fails
-        run: |
-          body="A new app with one of the versions we support no longer builds: $RUN_URL"
-          issue="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
-            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")"
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "$body"
-          else
-            gh issue create --title "$TITLE" --label build/setup --body "$body"
-          fi

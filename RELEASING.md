@@ -12,7 +12,9 @@ matching tag afterwards triggers the publish.
 ## Cutting a release
 
 **1. Smoke-test the example app** on both platforms from an up-to-date `main`
-(see the [checklist](#manual-smoke-test) below).
+(see the [checklist](#manual-smoke-test) below). Also run the **Versions**
+workflow manually from the Actions tab on `main`. It builds new apps with the
+other versions we support, and takes about 15 minutes.
 
 **2. Open a release pull request.** It changes three files:
 
