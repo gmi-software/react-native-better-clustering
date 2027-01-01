@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Hooks | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Hooks | React Native Better Clustering"><meta data-rh="true" name="description" content="Use these when you render your own react-native-maps MapView and only need"><meta data-rh="true" property="og:description" content="Use these when you render your own react-native-maps MapView and only need"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"API Reference","item":"https://gmi-software.github.io/react-native-better-clustering/docs/api/mapview"},{"@type":"ListItem","position":2,"name":"Hooks","item":"https://gmi-software.github.io/react-native-better-clustering/docs/api/hooks"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.c780f738.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.4bf719a3.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.474bfbaa.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.16572f34.js" defer="defer"></script>
 </head>
 <body>
@@ -29,9 +29,9 @@ markers at the same coordinate then sit on top of each other. The bundled
 <code>MapView</code> keeps them clustered and spreads them out instead.</p>
 <p>The hook destroys the underlying <code>Supercluster</code> engine on unmount, which frees
 its native index right away instead of at the next garbage collection. The
-index builds on a background thread via <code>loadAsync()</code>; comparing the points
-with the previous ones and packing them for the engine still run on the JS
-thread (see <a class="" href="/react-native-better-clustering/docs/performance">Performance model</a>). Clusters stay empty until
+index builds on a background thread; comparing the points with the previous
+ones and packing those that changed for the engine still run on the JS thread
+(see <a class="" href="/react-native-better-clustering/docs/performance">Performance model</a>). Clusters stay empty until
 the first build has loaded; check <code>supercluster.isLoaded</code> before calling query
 methods directly.</p>
 <p>The index is rebuilt only when the points&#x27; coordinates, their order, or a
