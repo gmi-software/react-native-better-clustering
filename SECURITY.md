@@ -7,8 +7,8 @@ upgrading is the supported path.
 
 | Version | Supported       |
 | ------- | --------------- |
-| 1.3.x   | ✅ latest patch |
-| < 1.3   | ❌              |
+| 1.4.x   | ✅ latest patch |
+| < 1.4   | ❌              |
 
 ## Reporting a vulnerability
 
