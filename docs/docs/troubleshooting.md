@@ -175,10 +175,14 @@ which is around 50 on a phone:
 <MapView radius={Dimensions.get('window').width * 0.12}>{markers}</MapView>
 ```
 
-On a mid-range Android phone with 50,000 markers, this cut the markers and
-bubbles on the map at zoom 8.1 from 399 to 98, and the longest freeze in a zoom
-from 1,160 to 322 ms. Each cluster then covers a larger area, so a press on it
-zooms in less.
+On a mid-range Android phone with 50,000 markers and the default bubble of 1.4.0,
+this cut the clusters on the map at zoom 8 from 326 to 77, and the longest freeze
+in a zoom from 230 to 147 ms. Each cluster then covers a larger area, so a press
+on it zooms in less.
+
+If you pass your own `renderCluster` on Android, try the default bubble too. From
+1.4.0, with `react-native-maps` 1.29.0 or newer, it is much faster to draw than a
+bubble made of views.
 
 [Slower phones](./performance.md#slower-phones) compares this with the other
 props that help, and says what each one costs.

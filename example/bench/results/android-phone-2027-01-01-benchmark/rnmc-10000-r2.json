@@ -1,0 +1,228 @@
+{
+  "generatedAt": "2027-01-01T18:31:39.955Z",
+  "platform": "android",
+  "appId": "com.nitromapcluster.example.bubbles",
+  "flow": "flow.yaml",
+  "driver": "app",
+  "device": {
+    "kind": "Android device",
+    "model": "RMX3081",
+    "android": "13",
+    "abi": "arm64-v8a"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lib": "rnmc",
+      "count": 10000,
+      "attempt": 1,
+      "memory": {
+        "baseline": {
+          "pssBytes": 101093376,
+          "nativeHeapBytes": 18371584,
+          "javaHeapBytes": 6619136
+        },
+        "mounted": {
+          "pssBytes": 241517568,
+          "nativeHeapBytes": 47021056,
+          "javaHeapBytes": 28196864
+        },
+        "rerendered": {
+          "pssBytes": 315370496,
+          "nativeHeapBytes": 53517312,
+          "javaHeapBytes": 24809472
+        },
+        "pressed": {
+          "pssBytes": 443543552,
+          "nativeHeapBytes": 122769408,
+          "javaHeapBytes": 45760512
+        },
+        "done": {
+          "pssBytes": 365239296,
+          "nativeHeapBytes": 67686400,
+          "javaHeapBytes": 36954112
+        }
+      },
+      "result": {
+        "library": "react-native-map-clustering",
+        "version": "4.0.0",
+        "count": 10000,
+        "platform": "android",
+        "osVersion": "33",
+        "frameIntervalMs": 16.4,
+        "baseline": {
+          "jsHeap": {
+            "heapBytes": 8388608,
+            "allocatedBytes": 4696264
+          }
+        },
+        "mount": {
+          "firstMarkersMs": 1031,
+          "settledMs": 1031.1,
+          "markerMounts": 1,
+          "clusterMounts": 60,
+          "mounted": 61,
+          "minMounted": 0,
+          "frames": 68,
+          "frameIntervalMs": 16.4,
+          "maxGapMs": 950.7,
+          "blockedMs": 1112.7,
+          "droppedFrames": 75,
+          "jsHeap": {
+            "heapBytes": 25165824,
+            "allocatedBytes": 18118760
+          }
+        },
+        "rerender": {
+          "rerenders": 10,
+          "durationMs": 11035.6,
+          "markerMounts": 0,
+          "clusterMounts": 0,
+          "mounted": 61,
+          "minMounted": 61,
+          "frames": 85,
+          "frameIntervalMs": 16.4,
+          "maxGapMs": 958.8,
+          "blockedMs": 9033.6,
+          "droppedFrames": 590,
+          "jsHeap": {
+            "heapBytes": 92274688,
+            "allocatedBytes": 80710624
+          }
+        },
+        "zoom": {
+          "steps": [
+            {
+              "zoom": 8,
+              "regionMs": 67.6,
+              "updatedMs": 261.2,
+              "markerMounts": 109,
+              "clusterMounts": 481,
+              "mounted": 590,
+              "minMounted": 0,
+              "frames": 70,
+              "frameIntervalMs": 16.4,
+              "maxGapMs": 2150.5,
+              "blockedMs": 2245.7,
+              "droppedFrames": 141
+            },
+            {
+              "zoom": 10,
+              "regionMs": 67.6,
+              "updatedMs": 136.9,
+              "markerMounts": 117,
+              "clusterMounts": 20,
+              "mounted": 149,
+              "minMounted": 12,
+              "frames": 72,
+              "frameIntervalMs": 16.4,
+              "maxGapMs": 394.9,
+              "blockedMs": 362.4,
+              "droppedFrames": 26
+            },
+            {
+              "zoom": 12,
+              "regionMs": 54.1,
+              "updatedMs": 70.8,
+              "markerMounts": 4,
+              "clusterMounts": 0,
+              "mounted": 16,
+              "minMounted": 12,
+              "frames": 65,
+              "frameIntervalMs": 16.4,
+              "maxGapMs": 37.4,
+              "blockedMs": 0,
+              "droppedFrames": 1
+            },
+            {
+              "zoom": 14,
+              "regionMs": 56.1,
+              "updatedMs": 65.3,
+              "markerMounts": 0,
+              "clusterMounts": 0,
+              "mounted": 3,
+              "minMounted": 3,
+              "frames": 68,
+              "frameIntervalMs": 16.4,
+              "maxGapMs": 23.6,
+              "blockedMs": 0,
+              "droppedFrames": 0
+            },
+            {
+              "zoom": 10,
+              "regionMs": 65.3,
+              "updatedMs": 87,
+              "markerMounts": 125,
+              "clusterMounts": 23,
+              "mounted": 149,
+              "minMounted": 1,
+              "frames": 71,
+              "frameIntervalMs": 16.4,
+              "maxGapMs": 118.2,
+              "blockedMs": 68.2,
+              "droppedFrames": 6
+            },
+            {
+              "zoom": 6,
+              "regionMs": 57.9,
+              "updatedMs": 126.1,
+              "markerMounts": 1,
+              "clusterMounts": 60,
+              "mounted": 61,
+              "minMounted": 0,
+              "frames": 70,
+              "frameIntervalMs": 16.4,
+              "maxGapMs": 232,
+              "blockedMs": 200.2,
+              "droppedFrames": 16
+            }
+          ],
+          "frames": 416,
+          "frameIntervalMs": 16.4,
+          "maxGapMs": 2150.5,
+          "blockedMs": 2876.4,
+          "droppedFrames": 190
+        },
+        "press": {
+          "pointCount": 359,
+          "regionMs": 399.4,
+          "markerMounts": 21,
+          "clusterMounts": 378,
+          "mounted": 399,
+          "minMounted": 0,
+          "frames": 84,
+          "frameIntervalMs": 16.4,
+          "maxGapMs": 1443.7,
+          "blockedMs": 1507.2,
+          "droppedFrames": 100
+        },
+        "live": {
+          "vehicles": 20,
+          "rateHz": 10,
+          "zoom": 12,
+          "updates": 100,
+          "updatesSent": 13,
+          "updatesShown": 10,
+          "stalenessMs": 581.9,
+          "lagMedianMs": 105.6,
+          "lagMaxMs": 137.1,
+          "lastUpdateMs": 88.2,
+          "builds": 11,
+          "markerMounts": 66,
+          "clusterMounts": 41,
+          "mounted": 28,
+          "minMounted": 0,
+          "frames": 79,
+          "frameIntervalMs": 16.4,
+          "maxGapMs": 961.5,
+          "blockedMs": 10026.1,
+          "droppedFrames": 648
+        },
+        "jsHeap": {
+          "heapBytes": 96468992,
+          "allocatedBytes": 60999336
+        }
+      }
+    }
+  ]
+}

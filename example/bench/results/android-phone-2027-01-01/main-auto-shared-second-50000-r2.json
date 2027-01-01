@@ -1,0 +1,293 @@
+{
+  "generatedAt": "2027-01-01T18:01:42.152Z",
+  "platform": "android",
+  "appId": "com.nitromapcluster.example.bubbles",
+  "flow": "flow.yaml",
+  "driver": "app",
+  "device": {
+    "kind": "Android device",
+    "model": "RMX3081",
+    "android": "13",
+    "abi": "arm64-v8a"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lib": "sharedauto",
+      "count": 50000,
+      "attempt": 1,
+      "memory": {
+        "baseline": {
+          "pssBytes": 257065984,
+          "nativeHeapBytes": 71164928,
+          "javaHeapBytes": 22114304
+        },
+        "zoomed": {
+          "pssBytes": 372695040,
+          "nativeHeapBytes": 127968256,
+          "javaHeapBytes": 35643392
+        }
+      },
+      "result": {
+        "count": 50000,
+        "variant": "sharedauto",
+        "steps": {
+          "zoomInWhole": {
+            "settledMs": 1130,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 47,
+              "lost": 114,
+              "max": 82
+            },
+            "after": {
+              "blocked": 1164,
+              "lost": 1198,
+              "max": 1214
+            },
+            "updatesMoving": 2,
+            "shown": 286,
+            "bubbles": 238,
+            "sizes": [
+              320,
+              298
+            ]
+          },
+          "zoomOutWhole": {
+            "settledMs": 1158,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 146,
+              "lost": 213,
+              "max": 164
+            },
+            "after": {
+              "blocked": 605,
+              "lost": 638,
+              "max": 655
+            },
+            "updatesMoving": 2,
+            "shown": 326,
+            "bubbles": 326,
+            "sizes": [
+              279,
+              349
+            ]
+          },
+          "zoomInPart": {
+            "settledMs": 1157,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 33,
+              "max": 49
+            },
+            "after": {
+              "blocked": 1375,
+              "lost": 1409,
+              "max": 1425
+            },
+            "updatesMoving": 1,
+            "shown": 492,
+            "bubbles": 419,
+            "sizes": [
+              273
+            ]
+          },
+          "zoomOutPart": {
+            "settledMs": 1216,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 97,
+              "lost": 163,
+              "max": 131
+            },
+            "after": {
+              "blocked": 508,
+              "lost": 541,
+              "max": 558
+            },
+            "updatesMoving": 3,
+            "shown": 284,
+            "bubbles": 284,
+            "sizes": [
+              457,
+              541,
+              284
+            ]
+          },
+          "panSlow": {
+            "settledMs": 1087,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 177,
+              "lost": 391,
+              "max": 148
+            },
+            "after": {
+              "blocked": 32,
+              "lost": 65,
+              "max": 82
+            },
+            "updatesMoving": 7,
+            "shown": 280,
+            "bubbles": 280,
+            "sizes": [
+              284,
+              291,
+              286,
+              286,
+              283,
+              283,
+              283
+            ]
+          },
+          "panFast": {
+            "settledMs": 593,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 162,
+              "lost": 229,
+              "max": 164
+            },
+            "after": {
+              "blocked": 524,
+              "lost": 557,
+              "max": 574
+            },
+            "updatesMoving": 2,
+            "shown": 289,
+            "bubbles": 289,
+            "sizes": [
+              281,
+              284
+            ]
+          },
+          "zoomInCity": {
+            "settledMs": 1053,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "updatesMoving": 9,
+            "shown": 12,
+            "bubbles": 0,
+            "sizes": [
+              10,
+              9,
+              3,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "zoomOutCity": {
+            "settledMs": 1061,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 33,
+              "max": 49
+            },
+            "after": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "updatesMoving": 9,
+            "shown": 64,
+            "bubbles": 10,
+            "sizes": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              3,
+              9,
+              10,
+              10
+            ]
+          },
+          "press": {
+            "settledMs": 544,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 999,
+              "lost": 1033,
+              "max": 1049
+            },
+            "updatesMoving": 1,
+            "shown": 411,
+            "bubbles": 410,
+            "sizes": [
+              410
+            ],
+            "points": 1825
+          }
+        },
+        "log": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,228 @@
+{
+  "generatedAt": "2027-01-01T17:37:27.674Z",
+  "platform": "android",
+  "appId": "com.nitromapcluster.example.bubbles",
+  "flow": "flow.yaml",
+  "driver": "app",
+  "device": {
+    "kind": "Android device",
+    "model": "RMX3081",
+    "android": "13",
+    "abi": "arm64-v8a"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "lib": "rnmc",
+      "count": 50000,
+      "attempt": 1,
+      "memory": {
+        "baseline": {
+          "pssBytes": 338799616,
+          "nativeHeapBytes": 65106944,
+          "javaHeapBytes": 34459648
+        },
+        "zoomed": {
+          "pssBytes": 559762432,
+          "nativeHeapBytes": 187900928,
+          "javaHeapBytes": 43999232
+        }
+      },
+      "result": {
+        "count": 50000,
+        "variant": "rnmc",
+        "steps": {
+          "zoomInWhole": {
+            "settledMs": 1071,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 2755,
+              "lost": 2803,
+              "max": 2805
+            },
+            "updatesMoving": 1,
+            "shown": 286,
+            "bubbles": 238,
+            "sizes": [
+              238
+            ]
+          },
+          "zoomOutWhole": {
+            "settledMs": 1073,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 1441,
+              "lost": 1475,
+              "max": 1491
+            },
+            "updatesMoving": 1,
+            "shown": 326,
+            "bubbles": 326,
+            "sizes": [
+              326
+            ]
+          },
+          "zoomInPart": {
+            "settledMs": 1088,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 3082,
+              "lost": 3115,
+              "max": 3132
+            },
+            "updatesMoving": 0,
+            "shown": 492,
+            "bubbles": 419,
+            "sizes": []
+          },
+          "zoomOutPart": {
+            "settledMs": 1047,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 1343,
+              "lost": 1376,
+              "max": 1393
+            },
+            "updatesMoving": 0,
+            "shown": 284,
+            "bubbles": 284,
+            "sizes": []
+          },
+          "panSlow": {
+            "settledMs": 1051,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 540,
+              "lost": 574,
+              "max": 590
+            },
+            "updatesMoving": 0,
+            "shown": 280,
+            "bubbles": 280,
+            "sizes": []
+          },
+          "panFast": {
+            "settledMs": 558,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 1278,
+              "lost": 1311,
+              "max": 1328
+            },
+            "updatesMoving": 0,
+            "shown": 289,
+            "bubbles": 289,
+            "sizes": []
+          },
+          "zoomInCity": {
+            "settledMs": 1049,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 0,
+              "lost": 33,
+              "max": 49
+            },
+            "updatesMoving": 0,
+            "shown": 12,
+            "bubbles": 0,
+            "sizes": []
+          },
+          "zoomOutCity": {
+            "settledMs": 1049,
+            "uris": {
+              "images": 0,
+              "fallbacks": 0,
+              "ms": 0
+            },
+            "changes": [],
+            "moving": {
+              "blocked": 0,
+              "lost": 0,
+              "max": 0
+            },
+            "after": {
+              "blocked": 16,
+              "lost": 49,
+              "max": 66
+            },
+            "updatesMoving": 0,
+            "shown": 64,
+            "bubbles": 10,
+            "sizes": []
+          }
+        },
+        "log": []
+      }
+    }
+  ]
+}

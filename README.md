@@ -33,31 +33,29 @@ Here the build runs on a background thread. The previous markers stay on the map
 
 50,000 markers on a mid-range Android phone, in the same app with the same bubble:
 
-| | map-clustering 4.0.0 | better-clustering 1.3.0 |
+| | map-clustering 4.0.0 | better-clustering 1.4.0 |
 | --- | ---: | ---: |
-| First markers rendered | 5.4 s | **1.0 s** |
-| Longest JS freeze while the map opens | 5.2 s | **0.55 s** |
-| JS blocked by 10 renders with new marker elements | 53 s | **1.0 s** |
-| Average age of the positions while 20 vehicles move | 2.8 s | **0.18 s** |
+| First markers rendered | 5.4 s | **0.79 s** |
+| Longest JS freeze while the map opens | 5.2 s | **0.36 s** |
+| JS blocked by 10 renders with new marker elements | 53 s | **0.88 s** |
+| Average age of the positions while 20 vehicles move | 2.8 s | **0.17 s** |
 
-<sub>Realme 8 Pro (Snapdragon 720G), Release builds, medians of 3 runs, 30 December 2026. Measured on the last build before the release (`628b698`): after it, only the position of the default bubble changed, and this benchmark draws its own. "Blocked" adds up the part over 50 ms of every gap between two frames. The age is timed when React hands a position to the map, which draws it later. The third row does not apply if you keep the same children, for example with `useMemo`. [All results](./example/bench/results/android-phone-2026-12-30-benchmark/README.md), [method](./example/bench/README.md).</sub>
+<sub>Realme 8 Pro (Snapdragon 720G), Release builds, medians of 3 runs, 1 January 2027, with React Native 0.88. 1.4.0 is its code before the release (`38f2e17`). "Blocked" adds up the part over 50 ms of every gap between two frames. The age is timed when React hands a position to the map, which draws it later. The third row does not apply if you keep the same children, for example with `useMemo`. [All results](./example/bench/results/android-phone-2027-01-01-benchmark/README.md), [method](./example/bench/README.md).</sub>
 
-Zooming over a country with the same phone, markers and bubble, with the defaults of 1.3.0:
+Zooming over a country with the same phone and markers, with the defaults of each library:
 
-| | map-clustering 4.0.0 | better-clustering, 1.3.0 defaults |
+| | map-clustering 4.0.0 | better-clustering 1.4.0 |
 | --- | ---: | ---: |
-| Map blocked, four zooms added up | 6.6 s | **3.1 s** |
-| Longest freeze | 3.0 s | **0.8 s** |
+| Map blocked, four zooms added up | 8.7 s | **0.72 s** |
+| Longest freeze | 3.2 s | **0.23 s** |
 
-<sub>Medians of 3 runs, 30 December 2026, on a development build from before the last fixes in 1.3.0. With the default bubble of each library, the longest freezes are again 3.0 s and 0.8 s. The added-up times are too close to call: 6.7 s against 5.6 s, with runs that overlap. [Zoom results](./example/bench/results/android-phone-2026-12-30/README.md).</sub>
+<sub>Medians of 5 runs, 1 January 2027, the same code. Each library draws its default bubble, and this one needs react-native-maps 1.29.0+ for these times. [Zoom results](./example/bench/results/android-phone-2027-01-01/README.md).</sub>
 
 **It is not faster everywhere:**
 
-- **Pressing a cluster.** Until the map stopped, both took about 0.5 s with the same bubble. With its default, animated bubble, this library needed 1.06 s.
-- **10,000 markers.** The difference is smaller: first markers after 0.69 s against 1.04 s.
-- **Drawing is the limit in both.** A zoom is not smooth when it replaces hundreds of markers. [These props help](https://gmi-software.github.io/react-native-better-clustering/docs/performance#slower-phones).
-
-<sub>Pressing a cluster: [28 December 2026](./example/bench/results/android-phone-2026-12-28/README.md), same phone, 50,000 markers, a patched build of `main` after 1.2.0, not a release.</sub>
+- **Your own bubbles** gain less. With the same `renderCluster` bubble in both, the four zooms block the map for 4.3 s against 8.2 s, and the longest freeze is 1.4 s against 3.1 s. [These props help](https://gmi-software.github.io/react-native-better-clustering/docs/performance#slower-phones).
+- **Pressing a cluster.** Until the map stopped, both took about 0.5 s with the same bubble. With its default, animated bubble, this library needed 0.86 s.
+- **10,000 markers.** The difference is smaller: first markers after 0.40 s against 1.03 s.
 
 ## Quick start
 
