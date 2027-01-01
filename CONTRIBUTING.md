@@ -230,6 +230,17 @@ cd android
 
 The pod scheme only exists after Xcode has loaded the workspace once (`xcodebuild -list` does that). Re-run `pod install` after switching branches.
 
+### Other versions
+
+Every week, the `Versions` workflow creates new apps with other Expo, React Native and Nitro versions, installs the packed library in them with npm, and makes Release builds. When one fails, it opens an issue. The versions and the known failures of other packages are at the top of `scripts/version-app.mjs`. Start the workflow by hand before a release, or build one app locally:
+
+```bash
+cd package && bun run build && npm pack && cd ..
+node scripts/version-app.mjs expo-56 android package/react-native-better-clustering-*.tgz ~/version-app
+```
+
+It only checks that the apps build. It does not start them. The last argument is a new directory for the app; delete it when you are done. For the older versions on iOS, the script makes the changes that [Compatibility](docs/docs/compatibility.md#known-problems-in-other-packages) describes, because other packages do not build with a new Xcode without them.
+
 ## Code Style
 
 - The project uses ESLint (`eslint.config.mjs`) and Prettier (`.prettierrc`), both configured at the repository root. Run `bun run lint` and `bun run format` before committing; CI runs `bun run lint` and `bun run format:check`. C++ has a clang-format config (`config/.clang-format`, run with `bun run format:cpp`).

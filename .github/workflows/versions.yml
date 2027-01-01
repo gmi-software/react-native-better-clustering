@@ -1,0 +1,130 @@
+name: Versions
+
+# Builds new apps with the versions we support, and the packed library in them
+# as a user installs it (scripts/version-app.mjs). The other workflows compile
+# the library in the example app, which has one set of versions.
+#
+# Weekly rather than on every pull request: it takes a macOS runner per row, and
+# mostly finds what changed in other packages. Not a required check.
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/versions.yml'
+      - 'scripts/version-app.mjs'
+
+concurrency:
+  group: versions-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build and pack the library
+        working-directory: package
+        run: |
+          bun run build
+          mkdir "$RUNNER_TEMP/library"
+          npm pack --pack-destination "$RUNNER_TEMP/library"
+          mv "$RUNNER_TEMP"/library/*.tgz "$RUNNER_TEMP/library/library.tgz"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: library
+          path: ${{ runner.temp }}/library/library.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  app:
+    name: ${{ matrix.versions }} (${{ matrix.platform }})
+    needs: [pack]
+    # The images native-build.yml uses, so a failure is about the versions.
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        versions: [expo-latest, expo-56, expo-54, minimum, newest]
+        platform: [ios, android]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: library
+          path: ${{ runner.temp }}/library
+
+      - name: Build a new app
+        env:
+          VERSIONS: ${{ matrix.versions }}
+          PLATFORM: ${{ matrix.platform }}
+        run: node scripts/version-app.mjs "$VERSIONS" "$PLATFORM" "$RUNNER_TEMP/library/library.tgz" "$RUNNER_TEMP/app"
+
+  # A failed schedule only mails the last person who edited the cron line, so
+  # leave something the whole team sees.
+  report:
+    needs: [pack, app]
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, or comment on the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: The weekly build with other versions fails
+        run: |
+          body="A new app with one of the versions we support no longer builds: $RUN_URL"
+          issue="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$TITLE" --label build/setup --body "$body"
+          fi
