@@ -211,12 +211,14 @@ Any change to the children, even to a marker that does not cluster, makes
 `MapView` look for the markers that changed on the JS thread, to tell whether
 the index needs rebuilding. An array of markers it has read before, at the same
 place among the children, costs a comparison of its elements rather than a read
-of each marker. A rebuild then also packs every clustered marker for the native
-build, which takes longer the more markers there are. To keep live updates cheap:
+of each marker. A rebuild then also packs the markers that changed for the native
+build. Adding or removing a marker moves the ones after it to new positions, so
+those are packed again too. To keep live updates cheap:
 
 - Create the elements of markers that do not move once (with `useMemo`), and
   pass them as a child of their own (`{staticMarkers}`) rather than spread into
   one array with the moving markers, so each update reads only the moving ones.
+  Put that child first, so moving markers that come and go do not shift it.
 - Give moving markers that do not need to cluster `cluster={false}`. They skip
   the index, so moving them never rebuilds it.
 

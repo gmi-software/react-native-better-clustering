@@ -182,6 +182,37 @@ void testBuildAsyncFrom() {
   assert(throwsRuntimeError([](ProbeEngine& e) { e.buildAsyncFrom(nullptr); }, *self));
 }
 
+// JS keeps the buffer and writes the next update into it, often while this
+// engine still builds: setPoints() must not refer to it after it returns.
+void testSetPointsCopiesTheBuffer() {
+  const Viewport world(85, -85, 180, -180, 6);
+  auto expected = makeEngine(20000);
+  expected->build();
+  const size_t clusters = expected->getClusters(world).size();
+
+  auto previous = makeEngine(20000);
+  previous->build();
+  for (int i = 0; i < 6; i++) {
+    auto buffer = packPoints(20000);
+    auto engine = makeEngine(10);
+    engine->setPoints(buffer);
+    const auto overwrite = [&buffer] {
+      std::memset(buffer->data(), 0xFF, buffer->size());
+      buffer.reset();
+    };
+    // Before the build starts, and while it runs.
+    const bool isBeforeBuild = i < 2;
+    if (isBeforeBuild)
+      overwrite();
+    auto build = i % 2 == 0 ? engine->buildAsync() : engine->buildAsyncFrom(previous);
+    if (!isBeforeBuild)
+      overwrite();
+    build->await().get();
+    assert(engine->getPointCount() == 20000);
+    assert(engine->getClusters(world).size() == clusters);
+  }
+}
+
 } // namespace
 
 int main() {
@@ -190,6 +221,7 @@ int main() {
   testCallsDuringBuildAsync();
   testDisposeReleasesTheIndex();
   testBuildAsyncFrom();
+  testSetPointsCopiesTheBuffer();
   std::puts("HybridClusterEngine tests passed");
   return 0;
 }

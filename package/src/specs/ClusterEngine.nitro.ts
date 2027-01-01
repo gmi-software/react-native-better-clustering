@@ -39,6 +39,9 @@ export interface ClusterEngine extends HybridObject<{
    * Call {@linkcode ClusterEngine.setOptions setOptions} first so `extent` and reducers apply
    * to projection/aggregation.
    *
+   * Copies the points before it returns: `buffer` can be changed and passed to
+   * another engine right after, also while this one builds.
+   *
    * @throws When `buffer` is null/undefined or the byte layout does not match `packPoints()` output.
    */
   setPoints(buffer: ArrayBuffer): void

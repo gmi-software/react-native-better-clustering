@@ -44,8 +44,13 @@ export {
   markerToGeoJSONFeature,
   splitMarkerChildren,
 } from './src/compat/helpers'
+export { Supercluster as ClusterIndex } from './src/engine/Supercluster'
 export { partitionValidPoints } from './src/engine/validatePoints'
 export { coordsToGeoJSONFeature } from './src/geojson/utils'
+export {
+  createSameContentCache,
+  hasSameIndexContentAs,
+} from './src/hooks/indexContent'
 export { stabilizeClusterFeatures } from './src/hooks/stabilizeClusters'
 export { packPoints } from './src/utils/packPoints'
 export * as React from 'react'
@@ -91,6 +96,33 @@ function usage(message) {
   throw new BenchError(message, EXIT_USAGE)
 }
 
+// Stands in for the native module, whose engine does no work here: only the
+// JavaScript around it is measured. The bundle imports it from its own folder.
+const NITRO_STUB = `
+const createEngine = () => ({
+  isBuilt: false,
+  setOptions() {},
+  setPoints() {},
+  buildAsync: () => Promise.resolve(),
+  buildAsyncFrom: () => Promise.resolve(),
+  dispose() {},
+})
+export const NitroModules = {
+  createHybridObject: createEngine,
+  updateMemorySize() {},
+}
+`
+
+function writeNitroStub(work) {
+  const dir = path.join(work, 'node_modules', 'react-native-nitro-modules')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, 'package.json'),
+    '{ "type": "module", "main": "index.js" }'
+  )
+  fs.writeFileSync(path.join(dir, 'index.js'), NITRO_STUB)
+}
+
 // The entry sits inside the package, so `react` and `supercluster` resolve
 // from its node_modules exactly as the library's own imports do.
 async function loadBundle(pkg) {
@@ -98,6 +130,7 @@ async function loadBundle(pkg) {
   const entry = path.join(pkg, `.bench-js-entry-${process.pid}.ts`)
   const bundle = path.join(work, 'bundle.mjs')
   fs.writeFileSync(entry, ENTRY)
+  writeNitroStub(work)
   try {
     console.error(`bench-js: bundling ${path.join(pkg, 'src')}`)
     const result = spawnSync(
@@ -107,6 +140,7 @@ async function loadBundle(pkg) {
         entry,
         '--target=node',
         '--format=esm',
+        '--external=react-native-nitro-modules',
         '--define',
         'process.env.NODE_ENV="production"',
         `--outfile=${bundle}`,
@@ -196,11 +230,62 @@ function operationsFor(lib, size) {
     lib.coordsToGeoJSONFeature(coordinate, { id: i })
   )
 
+  // What useClusterIndex does on the JS thread with each new array of points:
+  // copies it unless nothing changes it later, compares it with the last one, and loads a new index from the
+  // one before. `length` of what it loaded.
+  const indexUpdate = (clusterProperties, featuresNeverChange) => {
+    const cache = lib.createSameContentCache()
+    let input = { indexed: [] }
+    let active = null
+    return (data) => {
+      const points = featuresNeverChange ? data : data.slice()
+      if (lib.hasSameIndexContentAs(cache, input, points, clusterProperties)) {
+        throw new BenchError('a live update changed no point')
+      }
+      input = { indexed: points }
+      const next = new lib.ClusterIndex({ clusterProperties })
+      // Rejects once the update after this one destroys it.
+      next.loadAsyncFrom(points, active, featuresNeverChange).catch(() => {})
+      active?.destroy()
+      active = next
+      return points.length
+    }
+  }
+
+  // A live update of an app's own points, which `useClusterer` reads the
+  // aggregated properties of: the last 20 of them move.
+  const liveUpdateValues = () => {
+    const load = indexUpdate(
+      [
+        { source: 'id', reduce: 'sum' },
+        { source: 'stats.load', reduce: 'max' },
+      ],
+      false
+    )
+    const statics = coordinates.map((coordinate, i) =>
+      lib.coordsToGeoJSONFeature(coordinate, { id: i, stats: { load: i % 7 } })
+    )
+    let update = 0
+    return () => {
+      update++
+      const data = statics.slice()
+      for (let i = Math.max(0, size - 20); i < size; i++) {
+        const { latitude, longitude } = coordinates[i]
+        data[i] = lib.coordsToGeoJSONFeature(
+          { latitude: latitude + update * 1e-6, longitude },
+          { id: i, stats: { load: update } }
+        )
+      }
+      return load(data)
+    }
+  }
+
   // A live update as MapView sees it: the markers above, created once, and
   // 20 vehicle markers next to them, re-created with new coordinates on
   // every update. The caches live as long as the map would. Vehicles start
-  // on the points, wrapping round when there are fewer than 20.
-  const liveUpdate = (cluster) => {
+  // on the points, wrapping round when there are fewer than 20. With `load`,
+  // it goes on to what the index does with the points.
+  const liveUpdate = (cluster, load = (points) => points.length) => {
     const childrenCache = lib.createChildrenCache()
     const featureCache = lib.createMarkerFeatureCache()
     let update = 0
@@ -218,8 +303,9 @@ function operationsFor(lib, size) {
         })
       })
       const flattened = lib.flattenChildren([children, vehicles], childrenCache)
-      return lib.splitMarkerChildren(flattened, featureCache).markerFeatures
-        .length
+      return load(
+        lib.splitMarkerChildren(flattened, featureCache).markerFeatures
+      )
     }
   }
 
@@ -272,6 +358,8 @@ function operationsFor(lib, size) {
     },
     'live_update': liveUpdate(undefined),
     'live_update_unclustered': liveUpdate(false),
+    'live_update_index': liveUpdate(undefined, indexUpdate([], true)),
+    'live_update_index_values': liveUpdateValues(),
     'rerender_same_props': rerender(),
     'partition_points': () => lib.partitionValidPoints(features).valid.length,
     'pack_points': () => lib.packPoints(coordinates).buffer.byteLength,

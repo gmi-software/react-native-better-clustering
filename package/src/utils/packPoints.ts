@@ -6,8 +6,10 @@ export interface PackableCoordinate {
   longitude: number
 }
 
-const POINT_SIZE = 20 // int32 id + float64 lat + float64 lng
-const VALUE_SIZE = 8 // float64 per aggregated property
+/** Bytes of a packed point without values. */
+export const POINT_SIZE = 20 // int32 id + float64 lat + float64 lng
+/** Bytes of a packed value. */
+export const VALUE_SIZE = 8 // float64 per aggregated property
 
 /**
  * Magic header for v2 buffers: bytes `'C'`, `'2'`, `'M'`, `'N'` little-endian.

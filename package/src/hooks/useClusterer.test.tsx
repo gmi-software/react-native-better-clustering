@@ -8,7 +8,13 @@ import {
   mock,
 } from 'bun:test'
 import { act, render, renderHook } from '@testing-library/react'
-import React, { Activity, StrictMode } from 'react'
+import React, {
+  Activity,
+  StrictMode,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react'
 
 import type { PointFeature } from '../geojson'
 import type { MapRegion } from '../types'
@@ -239,6 +245,46 @@ describe('useClusterer live updates', () => {
     ])
     expect(loadAsync.mock.calls[2]![1]).not.toBe(first)
     expect(buildsFrom).toHaveLength(2)
+
+    loadAsync.mockRestore()
+  })
+
+  it('builds from an index that landed between a commit and its effects', async () => {
+    const loadAsync = jest.spyOn(Supercluster.prototype, 'loadAsyncFrom')
+    // Lands the held build right after the commit of tick 2. React runs the
+    // effects of that commit in a later task, and none of this is in `act`,
+    // which would run them at once.
+    let setTick: (tick: number) => void = () => {}
+    function Feed() {
+      const [tick, set] = useState(0)
+      setTick = set
+      const data = useMemo(() => feedAt(tick), [tick])
+      useClusterIndex(data, MAP_DIMENSIONS, REGION)
+      useLayoutEffect(() => {
+        if (tick === 2) {
+          heldBuilds!.shift()!.resolve()
+        }
+      }, [tick])
+      return null
+    }
+    render(<Feed />)
+    await settleBuild()
+    act(() => setTick(1))
+    const building = loadAsync.mock.contexts[1]
+
+    const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    environment.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      setTick(2)
+      while (loadAsync.mock.calls.length < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 1))
+      }
+    } finally {
+      environment.IS_REACT_ACT_ENVIRONMENT = true
+    }
+
+    expect(loadAsync.mock.calls[2]![1]).toBe(building as never)
+    await settleBuild()
 
     loadAsync.mockRestore()
   })

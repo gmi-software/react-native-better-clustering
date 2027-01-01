@@ -47,9 +47,9 @@ markers at the same coordinate then sit on top of each other. The bundled
 
 The hook destroys the underlying `Supercluster` engine on unmount, which frees
 its native index right away instead of at the next garbage collection. The
-index builds on a background thread via `loadAsync()`; comparing the points
-with the previous ones and packing them for the engine still run on the JS
-thread (see [Performance model](../performance.md)). Clusters stay empty until
+index builds on a background thread; comparing the points with the previous
+ones and packing those that changed for the engine still run on the JS thread
+(see [Performance model](../performance.md)). Clusters stay empty until
 the first build has loaded; check `supercluster.isLoaded` before calling query
 methods directly.
 
