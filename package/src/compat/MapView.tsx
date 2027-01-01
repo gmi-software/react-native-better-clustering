@@ -12,6 +12,7 @@ import React, {
 } from 'react'
 import {
   Dimensions,
+  Platform,
   StyleSheet,
   View,
   type LayoutAnimationConfig,
@@ -121,6 +122,23 @@ const CLUSTER_SPLIT_FLIGHT_MS = 500
  * over about two radii; past this it fades in place.
  */
 const GLIDE_REACH_RADII = 4
+
+/**
+ * Most bubbles that may come and go in one update and still animate, on
+ * Android. Above it a mid-range phone draws only a few frames of the animation,
+ * and the map is ready later because of it.
+ */
+const MAX_ANIMATED_SWAPS = 40
+
+/** How many bubbles come or go between the last commit and this render. */
+function countSwaps(
+  before: ReadonlyMap<string, LatLng>,
+  items: ReadonlyArray<{ key: string }>
+): number {
+  const added = items.filter((item) => !before.has(item.key)).length
+  // Each other item was there before, so the rest of `before` is gone.
+  return added + before.size - (items.length - added)
+}
 
 function latLngOf(feature: ClusterFeature): LatLng {
   const [longitude, latitude] = feature.geometry.coordinates
@@ -777,14 +795,6 @@ const CompatMapView = forwardRef(function CompatMapView(
     }
   }, [fadeRequested])
 
-  // Removed bubbles cross-fade out once the gesture settles. While the map is
-  // moving, a 250ms exit at a ~100ms recompute cadence would keep 2-3 bubble
-  // generations mounted at once, which is what dragged the JS thread to ~30fps
-  // on continuous zoom-out, so they only stay for `MOVING_EXIT_HOLD_MS`.
-  const bubbleExitMs = isMapMoving
-    ? Math.min(clusterFadeIn, MOVING_EXIT_HOLD_MS)
-    : clusterFadeIn
-
   const assignMapRef = useCallback(
     (map: MapView | null) => {
       mapRef.current = map
@@ -1298,6 +1308,35 @@ const CompatMapView = forwardRef(function CompatMapView(
     warnUndrawnCluster(undrawnCluster)
   }, [undrawnCluster])
 
+  // The bubbles of the last commit.
+  const placedBubblesRef = useRef<{
+    zoom: number
+    positions: Map<string, LatLng>
+  }>({ zoom: currentZoom, positions: new Map() })
+  const placedBubbles = placedBubblesRef.current
+
+  // Where each exiting bubble glides, fixed when it starts to go.
+  const exitGlidesRef = useRef<Map<string, LatLng | undefined>>(new Map())
+
+  const isBigSwap =
+    Platform.OS === 'android' &&
+    countSwaps(placedBubbles.positions, clusterBubbleItems) > MAX_ANIMATED_SWAPS
+  // The bubbles a big swap removed must not start to fade in a later render, so
+  // exits stay instant until those of the last commit are gone.
+  const wasExitInstantRef = useRef(false)
+  const isExitInstant =
+    isBigSwap || (wasExitInstantRef.current && exitGlidesRef.current.size > 0)
+
+  // Removed bubbles cross-fade out once the gesture settles. While the map is
+  // moving, a 250ms exit at a ~100ms recompute cadence would keep 2-3 bubble
+  // generations mounted at once, which is what dragged the JS thread to ~30fps
+  // on continuous zoom-out, so they only stay for `MOVING_EXIT_HOLD_MS`. So do
+  // those of a big swap, which doesn't animate.
+  const staysOpaque = isMapMoving || isExitInstant
+  const bubbleExitMs = staysOpaque
+    ? Math.min(clusterFadeIn, MOVING_EXIT_HOLD_MS)
+    : clusterFadeIn
+
   // Sorted after `useFadePresence`, which lists exiting bubbles last: an
   // exiting bubble keeps its place too, so it fades out instead of blinking.
   const presentBubbles = useFadePresence(clusterBubbleItems, bubbleExitMs)
@@ -1308,16 +1347,9 @@ const CompatMapView = forwardRef(function CompatMapView(
   // the one it split from; zooming out, a bubble that goes slides into the one
   // that took it in. A pan or a data change only fades, so a bubble coming
   // into view never flies out of a neighbour.
-  const placedBubblesRef = useRef<{
-    zoom: number
-    positions: Map<string, LatLng>
-  }>({ zoom: currentZoom, positions: new Map() })
-  // Where each exiting bubble glides, fixed when it starts to go.
-  const exitGlidesRef = useRef<Map<string, LatLng | undefined>>(new Map())
-  const placedBubbles = placedBubblesRef.current
   const zoomStep = Math.sign(currentZoom - placedBubbles.zoom)
   const screenScale =
-    clusterFadeIn > 0 && zoomStep !== 0
+    clusterFadeIn > 0 && zoomStep !== 0 && !isBigSwap
       ? screenScaleOf(currentRegion, mapDimensions)
       : null
   const glideReach = GLIDE_REACH_RADII * radius
@@ -1355,6 +1387,7 @@ const CompatMapView = forwardRef(function CompatMapView(
   useEffect(() => {
     placedBubblesRef.current = { zoom: currentZoom, positions: bubblePositions }
     exitGlidesRef.current = exitGlides
+    wasExitInstantRef.current = isExitInstant
   })
 
   // Bubbles that mount while the map moves appear at once, so the bubble they
@@ -1379,12 +1412,12 @@ const CompatMapView = forwardRef(function CompatMapView(
           tracksViewChanges={data.tracksViewChanges}
           provider={restProps.provider}
           fadeInDuration={clusterFadeIn}
-          fadeOutDuration={exiting && isMapMoving ? 0 : clusterFadeIn}
-          appearInstantly={isMapMoving}
+          fadeOutDuration={exiting && staysOpaque ? 0 : clusterFadeIn}
+          appearInstantly={isMapMoving || isBigSwap}
           exiting={exiting}
           glideFrom={exiting ? undefined : glideFromOf(key, position)}
           glideTo={exiting ? glideToOf(key, position) : undefined}
-          glideDuration={exiting ? bubbleExitMs : clusterFadeIn}
+          glideDuration={exiting ? bubbleExitMs : isBigSwap ? 0 : clusterFadeIn}
         />
       )
     }

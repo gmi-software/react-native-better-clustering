@@ -3,7 +3,7 @@
  * cluster glide out of it, merging bubbles glide into the one that takes
  * them in, and pans only fade.
  */
-import { beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test'
 import { act, render } from '@testing-library/react'
 import React from 'react'
 
@@ -13,6 +13,7 @@ import {
   flush,
   glideAnimations,
   mapState,
+  opacityAnimations,
   regionAt,
   renderedMarkers,
   resetHarness,
@@ -21,6 +22,7 @@ import {
 } from './harness'
 
 const { default: MapView } = await import('../../compat/MapView')
+const { Platform } = await import('react-native')
 
 /**
  * Two tight groups ~270 m apart: one bubble of 6 up to camera zoom 14, a
@@ -144,5 +146,132 @@ describe('MapView bubble glide', () => {
     )
     expect(entering?.start).toEqual(at(entering!))
     expect(glideAnimations).toEqual([])
+  })
+})
+
+describe('MapView bubble animation in big steps', () => {
+  const STEP = 0.008
+
+  /** `columns` x `rows` pairs like `PAIR`, around `BETWEEN`. */
+  const pairs = (columns: number, rows: number): TestPoint[] =>
+    Array.from({ length: columns * rows }, (_, index) => {
+      const column = (index % columns) - (columns - 1) / 2
+      const row = Math.floor(index / columns) - (rows - 1) / 2
+      return PAIR.map((point) => ({
+        id: `${index}-${point.id}`,
+        latitude: point.latitude + row * STEP,
+        longitude: point.longitude + column * STEP,
+      }))
+    }).flat()
+
+  function PairsMap({ points, zoom }: { points: TestPoint[]; zoom: number }) {
+    return (
+      <MapView initialRegion={regionAt(BETWEEN, zoom) as never}>
+        {points.map((point) => (
+          <Marker key={point.id} testID={point.id} coordinate={point} />
+        ))}
+      </MapView>
+    )
+  }
+
+  async function renderPairs(points: TestPoint[], zoom: number) {
+    const view = render(<PairsMap points={points} zoom={zoom} />)
+    await flush()
+    opacityAnimations.length = 0
+    glideAnimations.length = 0
+    return view
+  }
+
+  const MANY = pairs(7, 9)
+  const FEW = pairs(2, 2)
+  const platform = Platform as { OS: string }
+
+  beforeEach(() => {
+    platform.OS = 'android'
+  })
+
+  afterEach(() => {
+    platform.OS = 'ios'
+  })
+
+  it('shows the new bubbles at once, in their places, on Android', async () => {
+    const { container } = await renderPairs(MANY, 14)
+    const before = bubbles(container).length
+    expect(before).toBeGreaterThan(40)
+
+    await settleRegion(regionAt(BETWEEN, 15))
+
+    const now = bubbles(container)
+    expect(now.length).toBeGreaterThan(40)
+    expect(now.every((bubble) => bubble.opacity === 1)).toBe(true)
+    expect(glideAnimations).toEqual([])
+    expect(opacityAnimations).toEqual([])
+  })
+
+  it('drops the old bubbles after a moment on Android', async () => {
+    const { container } = await renderPairs(MANY, 14)
+
+    jest.useFakeTimers()
+    try {
+      const settle = (zoom: number) =>
+        act(() => {
+          mapState.props?.onRegionChangeComplete?.(regionAt(BETWEEN, zoom), {
+            isGesture: false,
+          })
+        })
+      settle(9)
+      expect(bubbles(container).length).toBeGreaterThan(40)
+      expect(opacityAnimations).toEqual([])
+      expect(glideAnimations).toEqual([])
+
+      // A small step before they are gone does not make them fade after all.
+      act(() => {
+        jest.advanceTimersByTime(50)
+      })
+      settle(10)
+      expect(bubbles(container).length).toBeGreaterThan(40)
+      expect(opacityAnimations.every(({ to }) => to === 1)).toBe(true)
+
+      act(() => {
+        jest.advanceTimersByTime(50)
+      })
+      expect(bubbles(container).length).toBeLessThan(5)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('animates again in the next small step on Android', async () => {
+    const { container } = await renderPairs(MANY, 14)
+    await settleRegion(regionAt(BETWEEN, 9))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120))
+    })
+    expect(bubbles(container)).toHaveLength(1)
+    expect(opacityAnimations).toEqual([])
+
+    await settleRegion(regionAt(BETWEEN, 10))
+    await settleRegion(regionAt(BETWEEN, 9))
+
+    expect(opacityAnimations).toContainEqual({ to: 1, duration: 250 })
+    expect(opacityAnimations).toContainEqual({ to: 0, duration: 250 })
+    expect(glideAnimations).not.toEqual([])
+  })
+
+  it('fades and glides in a small step on Android', async () => {
+    await renderPairs(FEW, 14)
+    await settleRegion(regionAt(BETWEEN, 15))
+
+    expect(opacityAnimations).not.toEqual([])
+    expect(glideAnimations).not.toEqual([])
+  })
+
+  it('fades and glides in a big step on iOS', async () => {
+    platform.OS = 'ios'
+    await renderPairs(MANY, 14)
+    await settleRegion(regionAt(BETWEEN, 15))
+
+    expect(opacityAnimations).not.toEqual([])
+    expect(glideAnimations).not.toEqual([])
   })
 })
