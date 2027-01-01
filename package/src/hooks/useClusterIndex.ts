@@ -269,6 +269,12 @@ export function useClusterIndex<
   // so what they need to know about later renders lives in refs.
   const mountedRef = useRef(false)
   const buildingRef = useRef(false)
+  /**
+   * Engines whose build landed, oldest first, until one of them is committed
+   * as `active`. That commit may never come: this can unmount or be hidden
+   * first, or wait in a suspended tree (react-freeze) while another one lands.
+   */
+  const landedRef = useRef<Array<Supercluster<P, C, Coordinates>>>([])
   /** Whether this was hidden, and its engine destroyed, during that build. */
   const hiddenDuringBuildRef = useRef(false)
   /** The inputs of the build started last. */
@@ -285,9 +291,12 @@ export function useClusterIndex<
   }, [points, version])
 
   useEffect(() => {
+    const landed = landedRef.current
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      // No commit made these active, so the `active` cleanup misses them.
+      landed.splice(0).forEach((engine) => engine.destroy())
       // Unmounted or hidden: the `active` cleanup destroys the active engine,
       // so build again if this shows again, unless a running build lands then.
       if (buildingRef.current) {
@@ -343,6 +352,7 @@ export function useClusterIndex<
         }
         // Lands even when newer inputs have arrived: it is still newer than
         // the active engine, which the `active` cleanup then destroys.
+        landedRef.current.push(next)
         setActive({ supercluster: next, version })
         setSettledBuilds((count) => count + 1)
       },
@@ -389,6 +399,14 @@ export function useClusterIndex<
       return
     }
     const { supercluster } = active
+    // React renders only the newest of the engines that landed since the last
+    // commit, so nothing else would destroy the ones before it.
+    const landed = landedRef.current
+    for (const engine of landed.splice(0, landed.indexOf(supercluster) + 1)) {
+      if (engine !== supercluster) {
+        engine.destroy()
+      }
+    }
     return () => {
       supercluster.destroy()
     }
@@ -480,6 +498,12 @@ export function useClusterIndex<
   return {
     clusters,
     supercluster: supercluster ?? placeholder,
-    isCurrent: active != null && active.version === version,
+    // Hidden before its first query, a new engine is destroyed: `clusters` are
+    // then still those of the engine before it.
+    isCurrent:
+      active != null &&
+      active.version === version &&
+      (active.supercluster.isLoaded ||
+        stable.supercluster === active.supercluster),
   }
 }

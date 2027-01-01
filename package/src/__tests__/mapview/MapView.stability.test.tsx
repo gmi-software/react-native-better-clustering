@@ -15,7 +15,7 @@ import {
   spyOn,
 } from 'bun:test'
 import { act, render } from '@testing-library/react'
-import React, { StrictMode, useState } from 'react'
+import React, { Activity, StrictMode, useState } from 'react'
 
 import {
   CENTER,
@@ -226,6 +226,41 @@ describe('MapView index rebuilds (#12, #13)', () => {
     const vehicle = renderedMarkers(container).find(({ id }) => id === 'x0')
     expect(vehicle?.latitude).toBe(vehicleAt(3).latitude)
     expect(fakeClusterEngineBuilds.held).toHaveLength(1)
+  })
+
+  it('shows the previous markers again when <Activity> hid it as a rebuild landed', async () => {
+    const screen = (mode: 'visible' | 'hidden', points: TestPoint[]) => (
+      <Activity mode={mode}>
+        <Map points={points} />
+      </Activity>
+    )
+    // Without the first point, every index in the new data is another marker's.
+    const next = [...GROUP, ...SINGLES].slice(1)
+    const { container, rerender } = render(
+      screen('visible', [...GROUP, ...SINGLES])
+    )
+    await flush()
+    fakeClusterEngineBuilds.hold = true
+    const loads = spyOn(Supercluster.prototype, 'loadAsyncFrom')
+    rerender(screen('visible', next))
+
+    // Hidden before React commits the new engine, which is then destroyed.
+    await act(async () => {
+      fakeClusterEngineBuilds.held.shift()!()
+      await loads.mock.results.at(-1)!.value
+      rerender(screen('hidden', next))
+    })
+    loads.mockRestore()
+    expect(fakeClusterEngineStats.disposed).toBe(2)
+    rerender(screen('visible', next))
+
+    expect(renderedMarkerIds(container)).toEqual(['s0', 's1', 's2'])
+    expect(clusterLabels(container)).toEqual(['5'])
+
+    await landHeldBuild()
+
+    expect(renderedMarkerIds(container)).toEqual(['s0', 's1', 's2'])
+    expect(clusterLabels(container)).toEqual(['4'])
   })
 
   it('#12: a marker inserted at the start does not shift the markers shown while rebuilding', async () => {
