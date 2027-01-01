@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Performance model | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Performance model | React Native Better Clustering"><meta data-rh="true" name="description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><meta data-rh="true" property="og:description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Performance model","item":"https://gmi-software.github.io/react-native-better-clustering/docs/performance"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.c780f738.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.52e0ae34.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.d15415fb.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.16572f34.js" defer="defer"></script>
 </head>
 <body>
@@ -40,54 +40,43 @@ a smaller <code>clusterRenderMargin</code>, and stable <code>key</code>s on your
 <h2 class="anchor anchorTargetStickyNavbar_QDus" id="slower-phones">Slower phones<a href="#slower-phones" class="hash-link" aria-label="Direct link to Slower phones" title="Direct link to Slower phones" translate="no">​</a></h2>
 <p>On a slower phone, a zoom over many markers can freeze the map. The time goes
 into mounting and drawing markers and bubbles, not into clustering.</p>
-<p>From 1.3.0, the default <code>clusterUpdateIntervalMs=&quot;auto&quot;</code> adapts to the phone: a
-new cluster level that it would draw too slowly waits until the map stops. See
-<a class="" href="/react-native-better-clustering/docs/api/mapview#updates-while-the-map-moves">Updates while the map moves</a>. On
-a Realme 8 Pro with Google Maps and 50,000 markers, on 30 December 2026, medians
-of 3 runs in milliseconds:</p>
-<table><thead><tr><th></th><th><code>&#x27;auto&#x27;</code></th><th><code>100</code>, the 1.2.0 default</th><th><code>0</code></th><th>react-native-map-clustering 4.0.0</th></tr></thead><tbody><tr><td>Four zooms over a country: blocked</td><td>5,590</td><td>14,464</td><td>4,404</td><td>6,719</td></tr><tr><td>Four zooms over a country: longest freeze</td><td>820</td><td>1,837</td><td>803</td><td>3,049</td></tr><tr><td>The same zooms, one simple bubble for both libraries: blocked</td><td>3,059</td><td>6,578</td><td>Not measured</td><td>6,570</td></tr><tr><td>Fast pan: longest freeze</td><td>230</td><td>213</td><td>361</td><td>639</td></tr><tr><td>Updates during two zooms over a city</td><td>17</td><td>16</td><td>0</td><td>0</td></tr></tbody></table>
-<p>The phone still freezes for up to about 0.8 s once a large zoom has stopped.
-With each library&#x27;s own bubble, the blocked times of <code>&#x27;auto&#x27;</code> and
-react-native-map-clustering overlap between runs. The
-<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-30/README.md" target="_blank" rel="noopener noreferrer" class="">full results</a>
-have every range, and say what was not a release.</p>
-<p>When that is not enough, these props change how much of the work there is, and
-when it runs. All of them exist in 1.2.0.</p>
-<table><thead><tr><th>Change</th><th>What it helps</th><th>What it costs</th></tr></thead><tbody><tr><td><code>radius={Dimensions.get(&#x27;window&#x27;).width * 0.12}</code>: twice the default</td><td>Zooms, jumps and the first markers. <strong>Start here</strong></td><td>Fewer and larger clusters. A press on a cluster zooms in less</td></tr><tr><td><code>clusterRenderMargin={50}</code>: half the default</td><td>Zooms and jumps, less than <code>radius</code> does</td><td>Clusters just outside the screen are not ready, so a fast pan can show an empty edge for a moment</td></tr><tr><td><code>clusterUpdateIntervalMs={0}</code>: no updates while the map moves</td><td>A zoom, while it runs. In 1.3.0 <code>&#x27;auto&#x27;</code> does this by itself where it helps</td><td>The old clusters stay until the map stops. The work can then come as one freeze at the end. After a pan, that freeze is longer: 227 ms instead of 77</td></tr><tr><td><code>animationEnabled={false}</code>: no fade and no glide</td><td>The wait after a cluster press</td><td>New bubbles appear at once. In 1.3.0 the longest freeze got longer: 883 ms instead of 444 in jumps to whole zoom levels. From 1.4.0, Android leaves the animation out of updates that swap more than 40 bubbles by itself. Without Reanimated there is no animation, so this changes nothing</td></tr></tbody></table>
-<p>A longer <code>clusterUpdateIntervalMs</code>, such as 500, did not help in our test: one
-change of the clusters is enough to freeze the map.</p>
-<h3 class="anchor anchorTargetStickyNavbar_QDus" id="what-we-measured">What we measured<a href="#what-we-measured" class="hash-link" aria-label="Direct link to What we measured" title="Direct link to What we measured" translate="no">​</a></h3>
-<p>The numbers are for a Realme 8 Pro (Snapdragon 720G, Android 13) with Google
-Maps and 50,000 markers, on 28 December 2026. Each one is the median of 3 runs,
-in milliseconds. &quot;Blocked&quot; adds up the time in which the map drew no new frame:
-for each gap between two frames, the part over 50 ms. &quot;Defaults&quot; are those of
-1.2.0, with an interval of 100. The moves are not those of the table above, so
-don&#x27;t compare the two.</p>
-<table><thead><tr><th></th><th>Defaults</th><th><code>radius</code> × 2</th><th>Interval 0</th><th>No animation</th></tr></thead><tbody><tr><td>Zoom in and out: blocked</td><td>4,465</td><td>1,378</td><td>708</td><td>4,207</td></tr><tr><td>Zoom in and out: longest freeze</td><td>1,160</td><td>322</td><td>330</td><td>1,235</td></tr><tr><td>Jump to zoom 8.1 and 9.1: blocked</td><td>3,589</td><td>636</td><td>3,923</td><td>2,489</td></tr><tr><td>Jump to zoom 8.1 and 9.1: longest freeze</td><td>1,264</td><td>323</td><td>1,276</td><td>1,414</td></tr><tr><td>Jumps to whole zoom levels: longest freeze</td><td>444</td><td>162</td><td>418</td><td>883</td></tr><tr><td>Cluster press, until the camera stops</td><td>1,058</td><td>485 (another cluster)</td><td>1,115</td><td>620</td></tr><tr><td>Pan: blocked</td><td>98</td><td>6</td><td>190</td><td>94</td></tr><tr><td>Pan: longest freeze</td><td>77</td><td>56</td><td>227</td><td>99</td></tr><tr><td>Markers and bubbles at zoom 8.1</td><td>399</td><td>98</td><td>399</td><td>399</td></tr></tbody></table>
-<p>Read them with care:</p>
+<p>Two things keep that short:</p>
 <ul>
-<li class=""><strong>This was not a released version.</strong> It was a build of
-<a href="https://github.com/gmi-software/react-native-better-clustering/commit/6674068" target="_blank" rel="noopener noreferrer" class=""><code>main</code> at 6674068</a>,
-after 1.2.0, with a patch that adds the measurements. The test tool Maestro
-ran the app, and the app moved the map, not a finger.</li>
-<li class=""><strong>The interval result is a best case.</strong> Both zooms ended on a whole zoom
-level, where the fewest markers show. The jumps show the other case: just
-above a whole level, the map froze for as long as with the defaults.</li>
-<li class=""><strong>The press times are not for the same cluster.</strong> The test presses the largest
-cluster. With the larger radius, that cluster had 7,018 markers instead of
-1,825, so the camera made another move. Don&#x27;t compare 485 with 1,058.</li>
-<li class=""><strong>No animation can also be slower.</strong> In six jumps to whole zoom levels, the
-map was blocked for 2,086 ms, against 1,655 ms with the defaults.</li>
-<li class=""><strong>The pans say little about <code>radius</code>.</strong> The numbers are small, and the runs
-with the two settings overlap.</li>
-<li class=""><strong><code>clusterRenderMargin</code> ran in another build</strong>, so it is not in the table. A
-margin of 50 changed the blocked time of the zoom from 4,988 to 3,396 ms, and
-the longest freeze from 1,174 to 879 ms.</li>
-<li class="">We did not measure two of these changes together.</li>
+<li class=""><strong>From 1.3.0, the default <code>clusterUpdateIntervalMs=&quot;auto&quot;</code> adapts to the
+phone.</strong> A new cluster level that it would draw too slowly waits until the map
+stops. See
+<a class="" href="/react-native-better-clustering/docs/api/mapview#updates-while-the-map-moves">Updates while the map moves</a>.</li>
+<li class=""><strong>From 1.4.0, the default bubble is cheap to draw on Android.</strong> With
+<code>react-native-maps</code> 1.29.0 or newer, equal bubbles share one image. An update
+that swaps more than 40 bubbles does not animate.</li>
 </ul>
-<p>The
-<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-28/README.md" target="_blank" rel="noopener noreferrer" class="">full results</a>
-have the range of each number, the other marker counts, and the raw files.</p>
+<p>On a Realme 8 Pro (Snapdragon 720G, Android 13) with Google Maps and 50,000
+markers, on 1 January 2027, medians of 5 runs in milliseconds:</p>
+<table><thead><tr><th></th><th>1.4.0</th><th>1.3.0</th><th>react-native-map-clustering 4.0.0</th></tr></thead><tbody><tr><td>Default bubble, four zooms over a country: blocked</td><td>716</td><td>10,987</td><td>8,685</td></tr><tr><td>Default bubble, the same zooms: longest freeze</td><td>230</td><td>2,404</td><td>3,164</td></tr><tr><td>Default bubble, fast pan: blocked</td><td>0</td><td>830</td><td>1,326</td></tr><tr><td>One simple <code>renderCluster</code> bubble for all, the same zooms: blocked</td><td>4,336</td><td>4,303</td><td>8,225</td></tr><tr><td>The same bubble: longest freeze</td><td>1,361</td><td>1,393</td><td>3,131</td></tr></tbody></table>
+<p>&quot;Blocked&quot; adds up the time in which the map drew no new frame: for each gap
+between two frames, the part over 50 ms. 1.4.0 is its code before the release
+(<code>38f2e17</code>). All three ran with React Native 0.88.2 and <code>react-native-maps</code>
+1.29.11. The
+<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2027-01-01/README.md" target="_blank" rel="noopener noreferrer" class="">full results</a>
+have every range and how we measured.</p>
+<p><strong>A bubble of your own does not get this.</strong> What <code>renderCluster</code> returns is made
+of views, and the phone draws each one by itself. If zooms stutter with it, try
+the default bubble with your <code>clusterColor</code>, or one of the props below.</p>
+<p>These props change how much of the work there is, and when it runs:</p>
+<table><thead><tr><th>Change</th><th>What it helps</th><th>What it costs</th></tr></thead><tbody><tr><td><code>radius={Dimensions.get(&#x27;window&#x27;).width * 0.12}</code>: twice the default</td><td>Zooms: blocked for 477 ms instead of 716, longest freeze 147 ms instead of 230. <strong>Start here</strong>, above all with a bubble of your own</td><td>Fewer and larger clusters: 77 on the map instead of 326. A press on a cluster zooms in less</td></tr><tr><td><code>clusterUpdateIntervalMs={0}</code>: no updates while the map moves</td><td>A zoom, while it runs. <code>&#x27;auto&#x27;</code> does this by itself where it helps</td><td>The old clusters stay until the map stops. The work can then come as one freeze at the end. After a fast pan, that freeze is 82 ms instead of 33</td></tr></tbody></table>
+<p><code>animationEnabled={false}</code> should make little difference on Android now: large updates
+already come without the animation.</p>
+<p>Half the default <code>clusterRenderMargin</code> and 1.5 times the default <code>radius</code> gave no
+clear gain with the default bubble of 1.4.0. A longer
+<code>clusterUpdateIntervalMs</code>, such as 500, did not help in an older test: one change
+of the clusters is enough to freeze the map.</p>
+<p>These are numbers for one phone, one marker count and one set of points. The app
+moved the map, not a finger. Older results, from
+<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-28/README.md" target="_blank" rel="noopener noreferrer" class="">28 December</a>
+and
+<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-30/README.md" target="_blank" rel="noopener noreferrer" class="">30 December 2026</a>,
+used other moves or older versions of React Native, so don&#x27;t compare them with
+the table above.</p>
 <h3 class="anchor anchorTargetStickyNavbar_QDus" id="google-maps-on-ios">Google Maps on iOS<a href="#google-maps-on-ios" class="hash-link" aria-label="Direct link to Google Maps on iOS" title="Direct link to Google Maps on iOS" translate="no">​</a></h3>
 <p>Use react-native-maps 1.29.9 or newer there, with version 1.3.1 or newer of this
 library.</p>
@@ -129,12 +118,12 @@ it also moves 20 vehicles over the markers 10 times a second, and reports how
 many updates reach the map, how late and how old the map is, and how long JS
 is blocked meanwhile. A simulator runs on the Mac&#x27;s CPU: neither the times nor
 the ratios between the libraries carry over to a phone. On
-<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-30-benchmark/README.md" target="_blank" rel="noopener noreferrer" class="">a mid-range Android phone</a>
+<a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2027-01-01-benchmark/README.md" target="_blank" rel="noopener noreferrer" class="">a mid-range Android phone</a>
 (Realme 8 Pro, Snapdragon 720G), with 50k markers the map stays on average
-0.18 s old, against 2.8 s with react-native-map-clustering. Both are timed when
+0.17 s old, against 2.8 s with react-native-map-clustering. Both are timed when
 React hands an update to the map, which draws it later. The simulator and
 emulator runs since 29 October used builds between 1.1.0 and 1.2.0, the
-phone&#x27;s the last build before the 1.3.0 release.</p>
+phone&#x27;s the code of 1.4.0 before its release.</p>
 <h3 class="anchor anchorTargetStickyNavbar_QDus" id="the-hook-benchmark">The hook benchmark<a href="#the-hook-benchmark" class="hash-link" aria-label="Direct link to The hook benchmark" title="Direct link to The hook benchmark" translate="no">​</a></h3>
 <p>The <a href="https://github.com/gmi-software/react-native-better-clustering/tree/main/example/bench#the-hook-benchmark" target="_blank" rel="noopener noreferrer" class="">hook benchmark</a>
 runs <code>useClusterer</code>, react-native-clusterer 5.0.2&#x27;s <code>useClusterer</code> and
@@ -168,12 +157,13 @@ react-native-clusterer returned the same number of features at every step.</li>
 <p>This library moves clustering compute to C++ and stays on top of
 <code>react-native-maps</code>: visible markers are still rendered through its <code>&lt;Marker&gt;</code>
 components, which is the ceiling described above.</p>
-<p>Planned, all within <code>react-native-maps</code>: reusing mounted markers between zoom
-steps, and smarter defaults. Both stay bounded by the cost of each annotation.</p>
+<p>We measured two more ideas for 1.4.0 and dropped them. Reusing mounted markers
+between zoom steps was slower than mounting new ones, and other defaults gave no
+clear gain, or showed far fewer clusters.</p>
 <p>There is no plan for a native render layer here. If your app needs one, see
 <a href="https://github.com/gmi-software/react-native-better-maps" target="_blank" rel="noopener noreferrer" class="">react-native-better-maps</a>,
 which draws markers and clusters natively, with no view per marker.</p>
 <p>Track progress in
-<a href="https://github.com/gmi-software/react-native-better-clustering/issues" target="_blank" rel="noopener noreferrer" class="">GitHub Issues</a>.</p></div><footer class="theme-doc-footer docusaurus-mt-lg"><div class="row margin-top--sm theme-doc-footer-edit-meta-row"><div class="col noPrint__Z2C"><a href="https://github.com/gmi-software/react-native-better-clustering/tree/main/docs/docs/performance.md" target="_blank" rel="noopener noreferrer" class="theme-edit-this-page"><svg fill="currentColor" height="20" width="20" viewBox="0 0 40 40" class="iconEdit_hq8d" aria-hidden="true"><g><path d="m34.5 11.7l-3 3.1-6.3-6.3 3.1-3q0.5-0.5 1.2-0.5t1.1 0.5l3.9 3.9q0.5 0.4 0.5 1.1t-0.5 1.2z m-29.5 17.1l18.4-18.5 6.3 6.3-18.4 18.4h-6.3v-6.2z"></path></g></svg>Edit this page</a></div><div class="col lastUpdated_gSvd"></div></div></footer></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/react-native-better-clustering/docs/api/engine"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Headless engine</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/react-native-better-clustering/docs/testing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Testing with Jest</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_WP0V thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-where" class="table-of-contents__link toc-highlight">What runs where</a></li><li><a href="#what-it-means" class="table-of-contents__link toc-highlight">What it means</a></li><li><a href="#slower-phones" class="table-of-contents__link toc-highlight">Slower phones</a><ul><li><a href="#what-we-measured" class="table-of-contents__link toc-highlight">What we measured</a></li><li><a href="#google-maps-on-ios" class="table-of-contents__link toc-highlight">Google Maps on iOS</a></li></ul></li><li><a href="#measurements" class="table-of-contents__link toc-highlight">Measurements</a><ul><li><a href="#the-hook-benchmark" class="table-of-contents__link toc-highlight">The hook benchmark</a></li></ul></li><li><a href="#roadmap" class="table-of-contents__link toc-highlight">Roadmap</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Documentation</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/react-native-better-clustering/docs/intro">Introduction</a></li><li class="footer__item"><a class="footer__link-item" href="/react-native-better-clustering/docs/quick-start">Quick Start</a></li><li class="footer__item"><a class="footer__link-item" href="/react-native-better-clustering/docs/api/mapview">API Reference</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Community</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://github.com/gmi-software/react-native-better-clustering" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_rirg"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/gmi-software/react-native-better-clustering/issues" target="_blank" rel="noopener noreferrer" class="footer__link-item">Issues<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_rirg"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2027 GMI Software. Built with Docusaurus.</div></div></div></footer></div>
+<a href="https://github.com/gmi-software/react-native-better-clustering/issues" target="_blank" rel="noopener noreferrer" class="">GitHub Issues</a>.</p></div><footer class="theme-doc-footer docusaurus-mt-lg"><div class="row margin-top--sm theme-doc-footer-edit-meta-row"><div class="col noPrint__Z2C"><a href="https://github.com/gmi-software/react-native-better-clustering/tree/main/docs/docs/performance.md" target="_blank" rel="noopener noreferrer" class="theme-edit-this-page"><svg fill="currentColor" height="20" width="20" viewBox="0 0 40 40" class="iconEdit_hq8d" aria-hidden="true"><g><path d="m34.5 11.7l-3 3.1-6.3-6.3 3.1-3q0.5-0.5 1.2-0.5t1.1 0.5l3.9 3.9q0.5 0.4 0.5 1.1t-0.5 1.2z m-29.5 17.1l18.4-18.5 6.3 6.3-18.4 18.4h-6.3v-6.2z"></path></g></svg>Edit this page</a></div><div class="col lastUpdated_gSvd"></div></div></footer></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/react-native-better-clustering/docs/api/engine"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Headless engine</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/react-native-better-clustering/docs/testing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Testing with Jest</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_WP0V thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-runs-where" class="table-of-contents__link toc-highlight">What runs where</a></li><li><a href="#what-it-means" class="table-of-contents__link toc-highlight">What it means</a></li><li><a href="#slower-phones" class="table-of-contents__link toc-highlight">Slower phones</a><ul><li><a href="#google-maps-on-ios" class="table-of-contents__link toc-highlight">Google Maps on iOS</a></li></ul></li><li><a href="#measurements" class="table-of-contents__link toc-highlight">Measurements</a><ul><li><a href="#the-hook-benchmark" class="table-of-contents__link toc-highlight">The hook benchmark</a></li></ul></li><li><a href="#roadmap" class="table-of-contents__link toc-highlight">Roadmap</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Documentation</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/react-native-better-clustering/docs/intro">Introduction</a></li><li class="footer__item"><a class="footer__link-item" href="/react-native-better-clustering/docs/quick-start">Quick Start</a></li><li class="footer__item"><a class="footer__link-item" href="/react-native-better-clustering/docs/api/mapview">API Reference</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Community</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://github.com/gmi-software/react-native-better-clustering" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_rirg"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/gmi-software/react-native-better-clustering/issues" target="_blank" rel="noopener noreferrer" class="footer__link-item">Issues<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_rirg"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2027 GMI Software. Built with Docusaurus.</div></div></div></footer></div>
 </body>
 </html>
