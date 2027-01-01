@@ -43,6 +43,18 @@ def getExtOrIntegerDefault(name) {
   return rootProject.ext.has(name) ? rootProject.ext.get(name) : (project.properties["NitroMapCluster_" + name]).toInteger()
 }
 
+// Before 1.29.0, react-native-maps on Android keeps markers it has removed in
+// memory until the map goes. Each of them would keep a copy of its bubble's
+// image, so bubbles are drawn with views there.
+def mapsFreesMarkers() {
+  def maps = rootProject.findProject(":react-native-maps")
+  def manifest = maps != null ? new File(maps.projectDir, "../package.json") : null
+  if (manifest == null || !manifest.exists()) return false
+  def version = new groovy.json.JsonSlurper().parse(manifest).version.toString().tokenize(".-")
+  def (major, minor) = [version[0].toInteger(), version[1].toInteger()]
+  return major > 1 || (major == 1 && minor >= 29)
+}
+
 android {
   namespace "com.margelo.nitro.nitromapcluster"
 
@@ -52,6 +64,7 @@ android {
   defaultConfig {
     minSdk getExtOrIntegerDefault("minSdkVersion")
     buildConfigField "boolean", "IS_NEW_ARCHITECTURE_ENABLED", isNewArchitectureEnabled().toString()
+    buildConfigField "boolean", "MAPS_FREES_MARKERS", mapsFreesMarkers().toString()
 
     externalNativeBuild {
       cmake {

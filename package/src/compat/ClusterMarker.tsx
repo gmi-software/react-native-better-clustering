@@ -1,5 +1,18 @@
-import React, { memo, useEffect, useRef, useState, type Ref } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import React, {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react'
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type ImageURISource,
+} from 'react-native'
 import {
   Marker,
   type MapMarker,
@@ -7,6 +20,7 @@ import {
   type MapViewProps,
 } from 'react-native-maps'
 import type { ClusterFeature } from '../geojson/types'
+import { getBubbleImageUri } from './bubbleImage'
 import type { LatLng } from './glide'
 import { reanimated, type Reanimated } from './reanimated'
 
@@ -18,7 +32,9 @@ import { reanimated, type Reanimated } from './reanimated'
  */
 const BUBBLE_BORDER_WIDTH = 2.5
 const HALO_SCALE = 1.18
+const HALO_OPACITY = 0.2
 const SHADOW_PADDING = 6
+const LETTER_SPACING = -0.3
 /**
  * The middle of the bubble goes on the cluster's coordinate. Without an
  * anchor, Google Maps stands a marker's view on its coordinate, so the bubble
@@ -184,6 +200,16 @@ function createFadingMarker({
       }
     }, [exiting, toLatitude, toLongitude, glideDuration, latitude, longitude])
 
+    // While bubbles animate, each React commit makes Fabric on Android send
+    // every one of them the props of its marker's last React update again, and
+    // `react-native-maps` loads an `image` anew each time, equal or not. So an
+    // update that leaves the image alone follows each one that changes it.
+    // `draggable` is off either way.
+    const imageUri = (markerProps.image as ImageURISource | undefined)?.uri
+    const [sentImageUri, setSentImageUri] = useState<string>()
+    useEffect(() => setSentImageUri(imageUri), [imageUri])
+    const isImageSent = imageUri != null && imageUri === sentImageUri
+
     const animatedProps = useAnimatedProps(() => ({
       opacity: opacity.value,
       coordinate: { latitude: latitude.value, longitude: longitude.value },
@@ -197,6 +223,7 @@ function createFadingMarker({
       <AnimatedMarker
         ref={ref}
         {...markerProps}
+        {...(isImageSent ? { draggable: false } : {})}
         coordinate={start}
         animatedProps={animatedProps}
       />
@@ -352,11 +379,45 @@ function ClusterMarker({
     ? { width: largestHalo, height: largestHalo }
     : { width, height }
 
+  // On Android, one image that all equal bubbles share, where each marker would
+  // otherwise draw the views below into a bitmap of its own.
+  const imageUri = useMemo(
+    () =>
+      getBubbleImageUri({
+        label,
+        imageSize: width,
+        haloSize,
+        ringSize: size,
+        innerSize,
+        color: clusterColor,
+        textColor: clusterTextColor,
+        fontFamily: clusterFontFamily,
+        fontSize,
+        maxTextScale: maxScale,
+        letterSpacing: LETTER_SPACING,
+        haloOpacity: HALO_OPACITY,
+      }),
+    [
+      label,
+      width,
+      haloSize,
+      size,
+      innerSize,
+      clusterColor,
+      clusterTextColor,
+      clusterFontFamily,
+      fontSize,
+      maxScale,
+    ]
+  )
+  const hasImage = imageUri != null
+
   // The bubble keeps its native marker while its cluster splits, merges or
   // changes colour, but with `tracksViewChanges` off Google Maps keeps showing
   // the bitmap it took first, so ask for a new one when the look changes. And
   // once it mounts: Android takes that first bitmap before the views have their
   // layout, without the white ring and with the halo off to one side and cut.
+  // An image needs neither.
   const markerRef = useRef<MapMarker>(null)
   const appearance = `${points}|${clusterColor}|${clusterTextColor}|${clusterFontFamily ?? ''}`
   const drawnAppearance = useRef<string | null>(null)
@@ -365,6 +426,10 @@ function ClusterMarker({
   const drawnWidth = useRef(width)
   const lastRedraw = useRef(0)
   useEffect(() => {
+    if (hasImage) {
+      drawnAppearance.current = null
+      return
+    }
     if (drawnAppearance.current !== appearance) {
       const now = Date.now()
       const mounted = drawnAppearance.current != null
@@ -392,7 +457,7 @@ function ClusterMarker({
       SETTLE_REDRAW_MS * (1 + Math.random())
     )
     return () => clearTimeout(timer)
-  }, [appearance, settles, tracksViewChanges, width])
+  }, [appearance, hasImage, settles, tracksViewChanges, width])
 
   const markerProps = {
     coordinate: { latitude, longitude },
@@ -401,9 +466,10 @@ function ClusterMarker({
     tracksViewChanges,
     accessibilityLabel: accessibilityLabel ?? `Cluster of ${points} markers`,
     accessibilityRole: 'button' as const,
+    ...(hasImage ? { image: { uri: imageUri } } : {}),
   }
 
-  const bubble = (
+  const bubble = hasImage ? null : (
     <View
       collapsable={onAppleMaps ? false : undefined}
       style={[styles.container, box]}
@@ -489,7 +555,7 @@ const styles = StyleSheet.create({
   },
   halo: {
     position: 'absolute',
-    opacity: 0.2,
+    opacity: HALO_OPACITY,
     zIndex: 0,
   },
   ring: {
@@ -518,7 +584,7 @@ const styles = StyleSheet.create({
   }),
   text: {
     fontWeight: '700',
-    letterSpacing: -0.3,
+    letterSpacing: LETTER_SPACING,
     ...Platform.select({
       ios: {
         fontVariant: ['tabular-nums'],

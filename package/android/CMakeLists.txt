@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD 20)
 # Define C++ library and add all sources
 add_library(${PACKAGE_NAME} SHARED
         src/main/cpp/cpp-adapter.cpp
+        src/main/cpp/HybridBubbleImages.cpp
         ../cpp/HybridClusterEngine.cpp
 )
 
