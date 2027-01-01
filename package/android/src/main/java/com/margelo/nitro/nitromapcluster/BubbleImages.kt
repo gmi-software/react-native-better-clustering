@@ -57,7 +57,11 @@ object BubbleImages {
     val haloOpacity: Double,
   )
 
-  private class Kept(val key: CacheKey, val image: CloseableReference<CloseableImage>) {
+  private class Kept(
+    val uri: String,
+    val key: CacheKey,
+    val image: CloseableReference<CloseableImage>,
+  ) {
     val bytes = image.get().sizeInBytes
     var usedAt = SystemClock.uptimeMillis()
   }
@@ -65,12 +69,16 @@ object BubbleImages {
   // Least recently used first. Fresco never drops an image that is still
   // referenced to make room, so holding one keeps it there between the render
   // that asked for it and the marker that shows it.
-  private val kept = LinkedHashMap<String, Kept>(16, 0.75f, true)
+  private val kept = LinkedHashMap<Bubble, Kept>(16, 0.75f, true)
   private var keptBytes = 0
 
   // Until when not to try again after Fresco had no room: drawing a bubble twice
   // costs more than drawing it with views.
   private var refusedUntil = 0L
+
+  // The screen's density and the system text size that the kept images have.
+  private var keptDensity = 0f
+  private var keptTextScale = 0f
 
   @Keep
   @DoNotStrip
@@ -113,9 +121,29 @@ object BubbleImages {
     }
 
   private fun cachedUri(bubble: Bubble): String? {
-    if (!Fresco.hasBeenInitialized()) return null
+    if (!BuildConfig.MAPS_FREES_MARKERS || !Fresco.hasBeenInitialized()) return null
 
     val density = PixelUtil.getDisplayMetricDensity()
+    val textScale = PixelUtil.toPixelFromSP(1f)
+    if (density != keptDensity || textScale != keptTextScale) {
+      kept.values.forEach { release(it) }
+      kept.clear()
+      keptDensity = density
+      keptTextScale = textScale
+    }
+
+    // Most markers ask for an image that is there, on the JS thread and while
+    // the map moves, so nothing else is worked out before this.
+    val pipeline = Fresco.getImagePipeline()
+    val cache = pipeline.bitmapMemoryCache
+    val known = kept[bubble]
+    if (known != null) {
+      known.usedAt = SystemClock.uptimeMillis()
+      if (cache.contains(known.key)) return known.uri
+    } else if (SystemClock.uptimeMillis() < refusedUntil) {
+      return null
+    }
+
     val textSize = ceil(PixelUtil.toPixelFromSP(bubble.fontSize.toFloat(), bubble.maxTextScale.toFloat()))
     // As React Native: the letter spacing scales with the whole system text
     // size, and is a share of the size the text ends up with.
@@ -129,19 +157,9 @@ object BubbleImages {
         .path("/react-native-better-clustering")
         .appendPath("$density,$textSize,$letterSpacing,$bubble")
         .build()
-
-    val pipeline = Fresco.getImagePipeline()
     val request = ImageRequestBuilder.newBuilderWithSource(uri).build()
     val key = pipeline.getCacheKey(request, null) ?: return null
-    val name = uri.toString()
-    val cache = pipeline.bitmapMemoryCache
-    val known = kept[name]
-    if (known != null) {
-      known.usedAt = SystemClock.uptimeMillis()
-      if (cache.contains(key)) return name
-    }
 
-    if (known == null && SystemClock.uptimeMillis() < refusedUntil) return null
     if (kept.size >= MAX_KEPT || keptBytes >= MAX_KEPT_BYTES) makeRoom(cache)
     val image =
       known?.image?.cloneOrNull()
@@ -162,9 +180,9 @@ object BubbleImages {
       refusedUntil = SystemClock.uptimeMillis() + REFUSED_TIME_MS
       return null
     }
-    release(kept.remove(name))
-    kept[name] = Kept(key, cached).also { keptBytes += it.bytes }
-    return name
+    release(kept.remove(bubble))
+    kept[bubble] = Kept(uri.toString(), key, cached).also { keptBytes += it.bytes }
+    return uri.toString()
   }
 
   /**
