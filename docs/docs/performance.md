@@ -75,7 +75,7 @@ when it runs. All of them exist in 1.2.0.
 | `radius={Dimensions.get('window').width * 0.12}`: twice the default | Zooms, jumps and the first markers. **Start here** | Fewer and larger clusters. A press on a cluster zooms in less |
 | `clusterRenderMargin={50}`: half the default | Zooms and jumps, less than `radius` does | Clusters just outside the screen are not ready, so a fast pan can show an empty edge for a moment |
 | `clusterUpdateIntervalMs={0}`: no updates while the map moves | A zoom, while it runs. In 1.3.0 `'auto'` does this by itself where it helps | The old clusters stay until the map stops. The work can then come as one freeze at the end. After a pan, that freeze is longer: 227 ms instead of 77 |
-| `animationEnabled={false}`: no fade and no glide | The wait after a cluster press | New bubbles appear at once. The longest freeze can get longer: 883 ms instead of 444 in jumps to whole zoom levels. Without Reanimated there is no animation, so this changes nothing |
+| `animationEnabled={false}`: no fade and no glide | The wait after a cluster press | New bubbles appear at once. In 1.3.0 the longest freeze got longer: 883 ms instead of 444 in jumps to whole zoom levels. From 1.4.0, Android leaves the animation out of updates that swap more than 40 bubbles by itself. Without Reanimated there is no animation, so this changes nothing |
 
 A longer `clusterUpdateIntervalMs`, such as 500, did not help in our test: one
 change of the clusters is enough to freeze the map.
