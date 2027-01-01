@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Performance model | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Performance model | React Native Better Clustering"><meta data-rh="true" name="description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><meta data-rh="true" property="og:description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Performance model","item":"https://gmi-software.github.io/react-native-better-clustering/docs/performance"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.c780f738.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.718243b1.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.4bf719a3.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.16572f34.js" defer="defer"></script>
 </head>
 <body>
@@ -25,7 +25,10 @@ still grow with the number of markers.</li>
 <li class=""><strong>Querying.</strong> A query blocks the JS thread for as long as it takes, and
 returns only the features in the region.</li>
 <li class=""><strong>Rendering is the ceiling.</strong> Each visible marker and cluster is a native map
-annotation that <code>react-native-maps</code> mounts. With hundreds on screen, a zoom
+annotation that <code>react-native-maps</code> mounts. On Android with
+<code>react-native-maps</code> 1.29.0 or newer, equal default bubbles share one image
+instead of each drawing its own views, except where a colour is a platform
+colour (<code>PlatformColor</code>). With hundreds on screen, a zoom
 step that replaces them costs more than clustering. Keep the count down with
 a larger <code>radius</code> (see
 <a class="" href="/react-native-better-clustering/docs/troubleshooting#zooming-stutters-with-many-markers">Zooming stutters with many markers</a>),
@@ -163,9 +166,9 @@ react-native-clusterer returned the same number of features at every step.</li>
 rendered through <code>react-native-maps</code> <code>&lt;Marker&gt;</code> components, which is the ceiling
 described above.</p>
 <ul>
-<li class=""><strong>Near term</strong>, within <code>react-native-maps</code>: image-based cluster bubbles with
-caching, stable marker pooling and smarter defaults. Still bounded by the cost
-of each annotation.</li>
+<li class=""><strong>Near term</strong>, within <code>react-native-maps</code>: stable marker pooling and smarter
+defaults. Default bubbles on Android already share cached images. Still
+bounded by the cost of each annotation.</li>
 <li class=""><strong>The goal</strong>: a native render layer. The C++ engine feeds packed point data
 directly into native bubble rendering, drawn in a single native pass instead
 of one React <code>&lt;Marker&gt;</code> per cluster or point, behind the same <code>MapView</code> +
