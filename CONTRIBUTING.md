@@ -232,7 +232,7 @@ The pod scheme only exists after Xcode has loaded the workspace once (`xcodebuil
 
 ### Other versions
 
-Every week, the `Versions` workflow creates new apps with other Expo, React Native and Nitro versions, installs the packed library in them with npm, and makes Release builds. When one fails, it opens an issue. The versions and the known failures of other packages are at the top of `scripts/version-app.mjs`. Start the workflow by hand before a release, or build one app locally:
+The `Versions` workflow creates new apps with other Expo, React Native and Nitro versions, installs the packed library in them with npm, and makes Release builds. The versions and the known failures of other packages are at the top of `scripts/version-app.mjs`. Start the workflow by hand before a release, or build one app locally:
 
 ```bash
 cd package && bun run build && npm pack && cd ..

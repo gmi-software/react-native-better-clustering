@@ -9,7 +9,7 @@ This guide helps automated agents submit high-quality PRs for this repo.
 - `docs/` is the technical documentation (Docusaurus, English). User-facing docs live under `docs/docs/` (API, setup, guides, troubleshooting, etc.). Run `bun run docs:start` or `bun run docs:build` from root.
 - Root `package.json` defines the Bun workspace, pins Bun (`packageManager`), and holds the repo-wide lint/format/commitlint tooling (`eslint.config.mjs`, `.prettierrc`, `commitlint.config.js`, `.husky/`).
 - `package/cpp/` is the shared C++ engine (compiled by the podspec and `android/CMakeLists.txt` from explicit source lists); `package/bench/` is the core benchmark (`bun run bench`) and its CI gate, plus the JS-path benchmark (`bun run bench:js`, `package/bench/js/`); `package/scripts/` holds the npm package checks; `package/test/setup.ts` is the `bun test` preload; `package/test/jest-app/` is the app `bun run verify:jest` tests the `/jest` mock in.
-- `.github/` holds CI (`ci.yml`, `pr-title.yml`, path-filtered `native.yml` → reusable `native-build.yml`, path-filtered `bench.yml`, `bench-js.yml` and `bench-baseline.yml`, weekly `versions.yml` (`scripts/version-app.mjs`), `release.yml`, `docs.yml`, `react-doctor.yml`), issue/PR templates, CODEOWNERS and Dependabot. `config/` holds shared tool config (clang-format); `scripts/` holds repo scripts.
+- `.github/` holds CI (`ci.yml`, `pr-title.yml`, path-filtered `native.yml` → reusable `native-build.yml`, path-filtered `bench.yml`, `bench-js.yml` and `bench-baseline.yml`, manually started `versions.yml` (`scripts/version-app.mjs`), `release.yml`, `docs.yml`, `react-doctor.yml`), issue/PR templates, CODEOWNERS and Dependabot. `config/` holds shared tool config (clang-format); `scripts/` holds repo scripts.
 
 ## Local setup
 
