@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Performance model | React Native Better Clustering</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Performance model | React Native Better Clustering"><meta data-rh="true" name="description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><meta data-rh="true" property="og:description" content="The index builds asynchronously, queries are synchronous, and rendering is the"><link data-rh="true" rel="icon" href="/react-native-better-clustering/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="en"><link data-rh="true" rel="alternate" href="https://gmi-software.github.io/react-native-better-clustering/docs/performance" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Performance model","item":"https://gmi-software.github.io/react-native-better-clustering/docs/performance"}]}</script><link rel="stylesheet" href="/react-native-better-clustering/assets/css/styles.5d98aaef.css">
-<script src="/react-native-better-clustering/assets/js/runtime~main.b3bfe1e3.js" defer="defer"></script>
+<script src="/react-native-better-clustering/assets/js/runtime~main.dac70a10.js" defer="defer"></script>
 <script src="/react-native-better-clustering/assets/js/main.2ab762d4.js" defer="defer"></script>
 </head>
 <body>
@@ -83,11 +83,24 @@ the longest freeze from 1,174 to 879 ms.</li>
 <a href="https://github.com/gmi-software/react-native-better-clustering/blob/main/example/bench/results/android-phone-2026-12-28/README.md" target="_blank" rel="noopener noreferrer" class="">full results</a>
 have the range of each number, the other marker counts, and the raw files.</p>
 <h3 class="anchor anchorTargetStickyNavbar_QDus" id="google-maps-on-ios">Google Maps on iOS<a href="#google-maps-on-ios" class="hash-link" aria-label="Direct link to Google Maps on iOS" title="Direct link to Google Maps on iOS" translate="no">​</a></h3>
-<p>Use react-native-maps 1.29.0 or newer there. At least 1.26.0 to 1.28.2 ignore
-<code>tracksViewChanges={false}</code> when a marker mounts with it, so Google Maps keeps
-drawing that marker again and again
+<p>Use react-native-maps 1.29.9 or newer there, with version 1.3.1 or newer of this
+library.</p>
+<ul>
+<li class="">At least 1.26.0 to 1.28.2 ignore <code>tracksViewChanges={false}</code> when a marker
+mounts with it, so Google Maps keeps drawing that marker again and again
 (<a href="https://github.com/react-native-maps/react-native-maps/issues/6089" target="_blank" rel="noopener noreferrer" class="">react-native-maps#6089</a>).
-We found this in the code and did not measure it.</p>
+We found this in the code and did not measure it.</li>
+<li class="">1.29.0 to 1.29.8 draw no cluster bubbles at all. We measured 1.29.0; the
+others lack the same code.</li>
+<li class="">From 1.29.9 on, bubbles of version 1.3.0 can keep the count they had before
+their cluster split, or be cut off. Version 1.3.1 fixes that for the default
+bubble. A <a class="" href="/react-native-better-clustering/docs/api/mapview#custom-cluster-ui">custom bubble</a> needs the
+second <code>redraw()</code> its example shows.</li>
+<li class="">Default pins next to many bubbles can be cut or missing, with every version we
+measured. Google&#x27;s iOS SDK damages their image when many other markers get a
+new one, and this library cannot prevent that. The more bubbles change at
+once, the more likely it is.</li>
+</ul>
 <h2 class="anchor anchorTargetStickyNavbar_QDus" id="measurements">Measurements<a href="#measurements" class="hash-link" aria-label="Direct link to Measurements" title="Direct link to Measurements" translate="no">​</a></h2>
 <p>The <a href="https://github.com/gmi-software/react-native-better-clustering/tree/main/package/bench" target="_blank" rel="noopener noreferrer" class="">core benchmark</a>
 measures the C++ engine alone on a desktop CPU: build and query times, and
