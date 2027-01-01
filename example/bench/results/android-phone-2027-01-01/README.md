@@ -16,7 +16,7 @@ Zooms, pans and a cluster press on a real mid-range phone, with the code that is
 - **2 city zooms**: from 12 to 13.5 and back, where almost all markers are plain pins.
 - **Press**: on the largest cluster of the country view, 1,825 markers, until the camera stops.
 - **Blocked**: for every gap between two UI frames that is longer than 50 ms, the part above 50 ms, added up until the map is quiet. So it includes the work after the map stops.
-- **Longest freeze**: the longest of these gaps.
+- **Longest freeze**: the longest gap between two UI frames, from 25 ms up. So a move can have a longest freeze of 33 ms and no blocked time.
 
 Milliseconds, median (min–max).
 
